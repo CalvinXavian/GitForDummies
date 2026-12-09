@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Git Visual Flow</title>
+	<style>
+		:root {
+			--bg: #0b1120;
+			--surface: #111827;
+			--card: #161f33;
+			--card-inner: #0d1424;
+			--border: #263248;
+			--border-strong: #384866;
+			--text: #f8fafc;
+			--muted: #94a3b8;
+			--blue: #3b82f6;
+			--blue-soft: rgba(59, 130, 246, 0.16);
+			--green: #10b981;
+			--green-soft: rgba(16, 185, 129, 0.16);
+			--amber: #f59e0b;
+			--amber-soft: rgba(245, 158, 11, 0.16);
+			--red: #ef4444;
+			--red-soft: rgba(239, 68, 68, 0.16);
+			--purple: #8b5cf6;
+			--radius: 12px;
+		}
+
+		* {
+			box-sizing: border-box;
+		}
+
+		body {
+			margin: 0;
+			font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+			background: radial-gradient(circle at top, #131d35 0%, var(--bg) 55%);
+			color: var(--text);
+			font-size: 13px;
+			line-height: 1.45;
+			min-height: 100vh;
+			display: flex;
+			flex-direction: column;
+		}
+
+		::-webkit-scrollbar {
+			width: 6px;
+			height: 6px;
+		}
+
+		::-webkit-scrollbar-track {
+			background: transparent;
+		}
+
+		::-webkit-scrollbar-thumb {
+			background: #2d3b55;
+			border-radius: 999px;
+		}
+
+		::-webkit-scrollbar-thumb:hover {
+			background: #475b80;
+		}
+
+		/* Header */
+		header {
+			background: rgba(17, 24, 39, 0.92);
+			backdrop-filter: blur(10px);
+			border-bottom: 1px solid var(--border);
+			padding: 12px 18px;
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+			position: sticky;
+			top: 0;
+			z-index: 20;
+		}
+
+		.top-row {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+		}
+
+		.brand-group {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 10px;
+		}
+
+		.logo-title {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			font-weight: 800;
+			font-size: 16px;
+			letter-spacing: -0.02em;
+		}
+
+		.logo-dot {
+			width: 10px;
+			height: 10px;
+			border-radius: 50%;
+			background: linear-gradient(135deg, var(--blue), var(--green));
+			box-shadow: 0 0 10px rgba(59, 130, 246, 0.7);
+		}
+
+		.pill {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			padding: 4px 11px;
+			border-radius: 999px;
+			font-size: 12px;
+			font-weight: 600;
+		}
+
+		.pill-branch {
+			background: var(--blue-soft);
+			border: 1px solid rgba(59, 130, 246, 0.45);
+			color: #93c5fd;
+		}
+
+		.pill-sync {
+			background: var(--card-inner);
+			border: 1px solid var(--border);
+			color: var(--muted);
+		}
+
+		.path-bar {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 8px;
+			background: var(--card-inner);
+			border: 1px solid var(--border);
+			padding: 6px 8px;
+			border-radius: 10px;
+		}
+
+		select,
+		input[type="text"] {
+			background: #090e1a;
+			color: var(--text);
+			border: 1px solid var(--border);
+			border-radius: 8px;
+			padding: 7px 10px;
+			font-size: 12.5px;
+			outline: none;
+			transition: border-color 0.15s;
+		}
+
+		select:focus,
+		input[type="text"]:focus {
+			border-color: var(--blue);
+		}
+
+		#presetSelect {
+			max-width: 240px;
+			font-weight: 600;
+		}
+
+		input.path-input {
+			flex: 1;
+			min-width: 240px;
+			font-family: ui-monospace, Consolas, monospace;
+			font-size: 12px;
+		}
+
+		/* Buttons */
+		button {
+			border: 1px solid var(--border-strong);
+			background: #1e293b;
+			color: var(--text);
+			padding: 7px 12px;
+			border-radius: 8px;
+			font-size: 12px;
+			font-weight: 600;
+			cursor: pointer;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 5px;
+			transition: transform 0.08s, background 0.15s, border-color 0.15s;
+		}
+
+		button:hover:not(:disabled) {
+			background: #28364d;
+		}
+
+		button:active:not(:disabled) {
+			transform: translateY(1px);
+		}
+
+		button:disabled {
+			opacity: 0.4;
+			cursor: not-allowed;
+		}
+
+		.btn-blue {
+			background: var(--blue);
+			border-color: var(--blue);
+			color: #fff;
+		}
+
+		.btn-blue:hover:not(:disabled) {
+			background: #2563eb;
+		}
+
+		.btn-green {
+			background: var(--green);
+			border-color: var(--green);
+			color: #032219;
+		}
+
+		.btn-green:hover:not(:disabled) {
+			background: #059669;
+			color: #fff;
+		}
+
+		.btn-amber {
+			background: var(--amber);
+			border-color: var(--amber);
+			color: #1c1917;
+		}
+
+		.btn-amber:hover:not(:disabled) {
+			background: #d97706;
+			color: #fff;
+		}
+
+		.btn-red {
+			background: rgba(239, 68, 68, 0.16);
+			border-color: rgba(239, 68, 68, 0.5);
+			color: #fca5a5;
+		}
+
+		.btn-red:hover:not(:disabled) {
+			background: var(--red);
+			color: #fff;
+		}
+
+		.btn-purple {
+			background: var(--purple);
+			border-color: var(--purple);
+			color: #fff;
+		}
+
+		.btn-purple:hover:not(:disabled) {
+			background: #7c3aed;
+		}
+
+		.btn-xs {
+			padding: 4px 8px;
+			font-size: 11px;
+			border-radius: 6px;
+		}
+
+		.btn-row {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 6px;
+		}
+
+		/* Alert Banner */
+		.alert-banner {
+			margin: 12px 18px 0;
+			padding: 10px 14px;
+			border-radius: 10px;
+			background: var(--red-soft);
+			border: 1px solid rgba(239, 68, 68, 0.55);
+			color: #fecaca;
+			display: none;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			font-weight: 500;
+		}
+
+		.alert-banner.info {
+			background: var(--green-soft);
+			border-color: rgba(16, 185, 129, 0.55);
+			color: #a7f3d0;
+		}
+
+		/* 3-Step Pipeline */
+		.pipeline {
+			display: grid;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 16px;
+			padding: 16px 18px;
+			flex: 1;
+		}
+
+		@media (max-width: 1100px) {
+			.pipeline {
+				grid-template-columns: 1fr;
+			}
+		}
+
+		.step-card {
+			background: var(--card);
+			border: 1px solid var(--border);
+			border-radius: var(--radius);
+			padding: 14px;
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
+			box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+		}
+
+		.step-card.step-1 {
+			border-top: 3px solid var(--amber);
+		}
+
+		.step-card.step-2 {
+			border-top: 3px solid var(--blue);
+		}
+
+		.step-card.step-3 {
+			border-top: 3px solid var(--green);
+		}
+
+		.step-header {
+			display: flex;
+			justify-content: space-between;
+			align-items: flex-start;
+			gap: 8px;
+			padding-bottom: 10px;
+			border-bottom: 1px solid var(--border);
+		}
+
+		.step-num {
+			display: inline-block;
+			font-size: 10px;
+			text-transform: uppercase;
+			letter-spacing: 0.06em;
+			font-weight: 800;
+			color: var(--muted);
+			margin-bottom: 2px;
+		}
+
+		.step-title {
+			font-weight: 700;
+			font-size: 15px;
+			color: var(--text);
+		}
+
+		.step-sub {
+			color: var(--muted);
+			font-size: 11.5px;
+		}
+
+		.scroll-box {
+			max-height: 235px;
+			overflow-y: auto;
+			border: 1px solid var(--border);
+			background: var(--card-inner);
+			border-radius: 10px;
+			padding: 8px;
+			display: flex;
+			flex-direction: column;
+			gap: 7px;
+		}
+
+		.file-row {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			gap: 8px;
+			padding: 7px 9px;
+			background: #131c31;
+			border: 1px solid #23304a;
+			border-radius: 8px;
+		}
+
+		.file-info {
+			display: flex;
+			align-items: center;
+			gap: 7px;
+			min-width: 0;
+			flex: 1;
+		}
+
+		.file-name {
+			font-family: ui-monospace, Consolas, monospace;
+			font-size: 12px;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		.badge {
+			font-size: 10px;
+			padding: 2px 6px;
+			border-radius: 5px;
+			font-weight: 700;
+			letter-spacing: 0.03em;
+			flex-shrink: 0;
+		}
+
+		.badge-staged {
+			background: var(--green-soft);
+			color: #6ee7b7;
+			border: 1px solid rgba(16, 185, 129, 0.35);
+		}
+
+		.badge-unstaged {
+			background: var(--amber-soft);
+			color: #fcd34d;
+			border: 1px solid rgba(245, 158, 11, 0.35);
+		}
+
+		.badge-untracked {
+			background: rgba(148, 163, 184, 0.16);
+			color: #cbd5e1;
+			border: 1px solid rgba(148, 163, 184, 0.3);
+		}
+
+		.badge-conflict {
+			background: var(--red-soft);
+			color: #fca5a5;
+			border: 1px solid rgba(239, 68, 68, 0.45);
+		}
+
+		/* Conflict Box */
+		.conflict-box {
+			background: rgba(239, 68, 68, 0.12);
+			border: 1px solid rgba(239, 68, 68, 0.55);
+			border-radius: 10px;
+			padding: 10px;
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+
+		.conflict-box h4 {
+			margin: 0;
+			color: #fca5a5;
+			font-size: 13px;
+		}
+
+		.conflict-item {
+			background: var(--card-inner);
+			border: 1px solid rgba(239, 68, 68, 0.4);
+			border-radius: 8px;
+			padding: 7px 9px;
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+		}
+
+		/* Commit Cards */
+		.commit-card {
+			background: #131c31;
+			border: 1px solid #23304a;
+			border-radius: 8px;
+			padding: 8px 10px;
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+		}
+
+		.commit-top {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			gap: 6px;
+		}
+
+		.hash {
+			font-family: ui-monospace, Consolas, monospace;
+			color: #93c5fd;
+			font-size: 11.5px;
+			font-weight: 700;
+		}
+
+		.commit-subject {
+			font-weight: 600;
+			font-size: 12.5px;
+			color: var(--text);
+		}
+
+		.helper-card {
+			background: var(--card-inner);
+			border: 1px dashed var(--border-strong);
+			border-radius: 8px;
+			padding: 8px 10px;
+			font-size: 11.5px;
+			color: var(--muted);
+		}
+
+		.remote-box {
+			background: var(--card-inner);
+			border: 1px solid var(--border);
+			border-radius: 8px;
+			padding: 8px 10px;
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+		}
+
+		/* Diff Preview */
+		.diff-preview {
+			max-height: 150px;
+			overflow: auto;
+			background: #080c16;
+			border: 1px solid var(--border);
+			border-radius: 8px;
+			padding: 8px 10px;
+			font-family: ui-monospace, Consolas, monospace;
+			font-size: 11.5px;
+			white-space: pre-wrap;
+			color: #cbd5e1;
+		}
+
+		.diff-line-add {
+			color: #4ade80;
+			display: block;
+		}
+
+		.diff-line-del {
+			color: #f87171;
+			display: block;
+		}
+
+		.diff-line-hunk {
+			color: #60a5fa;
+			display: block;
+		}
+
+		/* Footer */
+		footer {
+			margin: 0 18px 16px;
+			background: var(--surface);
+			border: 1px solid var(--border);
+			border-radius: 10px;
+			padding: 9px 12px;
+			font-family: ui-monospace, Consolas, monospace;
+			font-size: 11.5px;
+			color: var(--muted);
+			max-height: 82px;
+			overflow-y: auto;
+		}
+
+		/* Modals */
+		.modal-backdrop {
+			position: fixed;
+			inset: 0;
+			background: rgba(2, 6, 23, 0.78);
+			backdrop-filter: blur(4px);
+			display: none;
+			align-items: center;
+			justify-content: center;
+			padding: 16px;
+			z-index: 50;
+		}
+
+		.modal-backdrop.open {
+			display: flex;
+		}
+
+		.modal {
+			background: var(--card);
+			border: 1px solid var(--border-strong);
+			border-radius: 14px;
+			width: 100%;
+			max-width: 680px;
+			max-height: 88vh;
+			display: flex;
+			flex-direction: column;
+			overflow: hidden;
+			box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+		}
+
+		.modal-header {
+			padding: 12px 16px;
+			border-bottom: 1px solid var(--border);
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			font-weight: 700;
+			font-size: 14px;
+		}
+
+		.modal-body {
+			padding: 14px 16px;
+			overflow-y: auto;
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
+		}
+
+		.section-box {
+			background: var(--card-inner);
+			border: 1px solid var(--border);
+			border-radius: 10px;
+			padding: 11px 12px;
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+
+		.modal-diff {
+			max-height: 310px;
+			overflow: auto;
+			background: #080c16;
+			border: 1px solid var(--border);
+			border-radius: 8px;
+			padding: 10px;
+			font-family: ui-monospace, Consolas, monospace;
+			font-size: 11.5px;
+			white-space: pre-wrap;
+		}
+	</style>
+</head>
+
+<body>
+	<header>
+		<div class="top-row">
+			<div class="brand-group">
+				<div class="logo-title">
+					<span class="logo-dot"></span>
+					<span>Git Visual Flow</span>
+				</div>
+				<span id="branchPill" class="pill pill-branch">Branch: ...</span>
+				<span id="syncPill" class="pill pill-sync">Checking sync...</span>
+			</div>
+
+			<div class="btn-row">
+				<button class="btn-blue" onclick="openSetupModal()">Repo & GitHub Setup</button>
+				<button class="btn-purple" onclick="openBranchModal()">Branches & GitHub</button>
+				<button onclick="loadState()">Refresh</button>
+			</div>
+		</div>
+
+		<div class="path-bar">
+			<select id="presetSelect" onchange="onPresetChange()" title="Saved repo presets"></select>
+			<input id="repoPathInput" class="path-input" type="text"
+				placeholder="Paste folder path OR any file path inside a repo (e.g. README.md or C:/...)" />
+			<button class="btn-blue" onclick="loadCustomPath(false)">Load</button>
+			<button class="btn-green" onclick="loadCustomPath(true)">Save Preset</button>
+		</div>
+	</header>
+
+	<div id="alertBanner" class="alert-banner">
+		<span id="alertText"></span>
+		<div class="btn-row">
+			<button id="initRepoBtn" class="btn-green btn-xs" style="display:none;" onclick="runAction('init-repo')">
+				Initialize Git Here (git init -b main)
+			</button>
+			<button class="btn-xs" onclick="hideBanner()">Dismiss</button>
+		</div>
+	</div>
+
+	<main class="pipeline">
+		<!-- STEP 1 -->
+		<section class="step-card step-1">
+			<div class="step-header">
+				<div>
+					<div class="step-num">Step 1 • Your Workspace</div>
+					<div class="step-title">Working Tree & Staging</div>
+					<div class="step-sub">Edit files, pick what to save, and commit</div>
+				</div>
+				<span id="fileCountBadge" class="pill pill-sync">0 files</span>
+			</div>
+
+			<!-- Plain-English Merge Conflict Helper -->
+			<div id="conflictBox" class="conflict-box" style="display:none;">
+				<h4>Merge Conflict — Git Needs Your Choice</h4>
+				<div style="font-size:12px; color:#fecaca;">
+					Git paused because you and GitHub changed the same lines. Pick which version to keep (or fix the
+					file in your editor by removing <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code>, <code>=======</code>,
+					<code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code>, then click <b>I Fixed It Manually</b>):
+				</div>
+				<div id="conflictList"></div>
+				<div class="btn-row" style="justify-content:space-between; margin-top:4px;">
+					<button class="btn-red btn-xs" onclick="runAction('merge-abort')">Abort Merge</button>
+					<span style="font-size:11px; color:#fde68a;">
+						Next: click <b>Commit Staged</b> below, then <b>Push All to origin</b> in Step 2.
+					</span>
+				</div>
+			</div>
+
+			<div class="btn-row">
+				<button class="btn-blue btn-xs" onclick="runAction('stage-all')">Stage All</button>
+				<button class="btn-xs" onclick="runAction('unstage-all')">Unstage All</button>
+				<button class="btn-red btn-xs" onclick="confirmResetHard()">Reset All Changes</button>
+			</div>
+
+			<div id="fileList" class="scroll-box"></div>
+
+			<div style="display:flex; flex-direction:column; gap:7px;">
+				<input id="commitMessage" type="text" placeholder="Describe your changes (e.g. Initial commit)..." />
+				<button class="btn-green" onclick="commitStaged()">Commit Staged to Local Repo ➔</button>
+			</div>
+
+			<div>
+				<div class="step-sub" style="margin-bottom:4px;">Quick File Diff Preview</div>
+				<div id="quickDiffBox" class="diff-preview">Click "Diff" on any file above to inspect changes.</div>
+			</div>
+		</section>
+
+		<!-- STEP 2 -->
+		<section class="step-card step-2">
+			<div class="step-header">
+				<div>
+					<div class="step-num">Step 2 • Saved on This PC</div>
+					<div class="step-title">Local Repository</div>
+					<div class="step-sub">Your saved checkpoints ready to push</div>
+				</div>
+				<button class="btn-blue btn-xs" onclick="runAction('push')">Push All to origin ➔</button>
+			</div>
+
+			<div class="helper-card" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+				<span>Made a mistake on your last commit?</span>
+				<button id="undoCommitBtn" class="btn-amber btn-xs" onclick="confirmUndoCommit()">Undo Last
+					Commit</button>
+			</div>
+
+			<div id="localCommitList" class="scroll-box" style="max-height:420px;"></div>
+		</section>
+
+		<!-- STEP 3 -->
+		<section class="step-card step-3">
+			<div class="step-header">
+				<div>
+					<div class="step-num">Step 3 • Shared on GitHub</div>
+					<div class="step-title">Remote origin</div>
+					<div id="originUrlLabel" class="step-sub">No GitHub link connected yet</div>
+				</div>
+				<button class="btn-xs" onclick="openSetupModal()">Set Link</button>
+			</div>
+
+			<!-- Inline GitHub Link Bar -->
+			<div class="remote-box">
+				<div style="font-size:11.5px; font-weight:600; color:#cbd5e1;">GitHub Repository Link
+					(<code>origin</code>)</div>
+				<div class="btn-row">
+					<input id="quickOriginInput" type="text" placeholder="https://github.com/username/repo.git"
+						style="flex:1; font-family:ui-monospace, Consolas, monospace; font-size:11.5px;" />
+					<button class="btn-green btn-xs" onclick="saveOriginFromCard()">Save Link</button>
+				</div>
+			</div>
+
+			<div class="btn-row">
+				<button class="btn-xs" onclick="runAction('fetch')">Fetch (Peek)</button>
+				<button class="btn-green btn-xs" onclick="safePull('pull')">⬅ Pull from origin</button>
+				<button class="btn-blue btn-xs" onclick="safePull('pull-rebase')">⬅ Pull --rebase</button>
+			</div>
+
+			<div class="helper-card">
+				<b>Pull</b> merges GitHub updates into your branch. <b>Pull --rebase</b> puts your unpushed local
+				commits neatly on top of GitHub's latest commits in one straight line.
+			</div>
+
+			<div id="remoteCommitList" class="scroll-box" style="max-height:310px;"></div>
+		</section>
+	</main>
+
+	<footer id="commandLog">Ready.</footer>
+
+	<!-- REPO & GITHUB SETUP MODAL -->
+	<div id="setupModal" class="modal-backdrop">
+		<div class="modal">
+			<div class="modal-header">
+				<span>Repo & GitHub Setup (Beginner Wizard)</span>
+				<button class="btn-xs" onclick="closeSetupModal()">Close</button>
+			</div>
+			<div class="modal-body">
+				<div class="section-box">
+					<b>Step A • Initialize Git in This Folder</b>
+					<div class="step-sub">
+						Turns the active folder into a Git repository (<code>git init -b main</code>) if it isn't one
+						yet.
+					</div>
+					<div class="btn-row">
+						<button id="modalInitBtn" class="btn-green" onclick="runAction('init-repo')">Initialize Git (git
+							init -b main)</button>
+						<span id="modalGitStatus" class="step-sub"></span>
+					</div>
+				</div>
+
+				<div class="section-box">
+					<b>Step B • Connect GitHub Repository Link (<code>origin</code>)</b>
+					<div class="step-sub">
+						Create an empty repo on GitHub, copy its HTTPS or SSH link, and paste it below so <b>Push</b>
+						and <b>Pull</b> know where to go.
+					</div>
+					<div class="btn-row">
+						<input id="setupOriginInput" type="text"
+							placeholder="https://github.com/your-name/your-repo.git"
+							style="flex:1; font-family:ui-monospace, Consolas, monospace;" />
+						<button class="btn-blue" onclick="saveOriginFromModal()">Save GitHub Link</button>
+						<button class="btn-red" onclick="removeOrigin()">Unlink</button>
+					</div>
+				</div>
+
+				<div class="section-box">
+					<b>Step C • Your Git Author Name & Email (Required Before First Commit)</b>
+					<div class="step-sub">
+						Git attaches your name and email to every commit you create.
+					</div>
+					<div class="btn-row">
+						<input id="gitUserNameInput" type="text" placeholder="Your Name (e.g. Calvin Xavian)"
+							style="flex:1;" />
+						<input id="gitUserEmailInput" type="text" placeholder="you@example.com" style="flex:1;" />
+					</div>
+					<div class="btn-row" style="justify-content:space-between;">
+						<label style="font-size:12px; color:#cbd5e1; display:flex; align-items:center; gap:6px;">
+							<input id="globalIdentityCheck" type="checkbox" checked />
+							Save globally for all repos on this PC
+						</label>
+						<button class="btn-green" onclick="saveGitIdentity()">Save Name & Email</button>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- BRANCH MODAL -->
+	<div id="branchModal" class="modal-backdrop">
+		<div class="modal">
+			<div class="modal-header">
+				<span>Branch Manager & GitHub Sync</span>
+				<button class="btn-xs" onclick="closeBranchModal()">Close</button>
+			</div>
+			<div class="modal-body">
+				<div class="section-box">
+					<b>1. Create New Branch</b>
+					<div class="btn-row">
+						<input id="newBranchName" type="text" placeholder="e.g. feature/login-fix" style="flex:1;" />
+						<button class="btn-green" onclick="createBranch()">Create Branch</button>
+					</div>
+					<label style="font-size:12px; color:#cbd5e1; display:flex; align-items:center; gap:6px;">
+						<input id="pushNewBranchCheck" type="checkbox" checked />
+						Also push & create this branch on GitHub (<code>origin</code>) right away
+					</label>
+				</div>
+
+				<div class="section-box">
+					<b>2. Switch (Checkout) Branch</b>
+					<div class="btn-row">
+						<select id="checkoutBranchSelect" style="flex:1;"></select>
+						<button class="btn-blue" onclick="switchBranch()">Switch Branch</button>
+						<button class="btn-purple" onclick="runAction('push')">Push Current Branch to origin</button>
+					</div>
+				</div>
+
+				<div class="section-box">
+					<b>3. Merge Another Branch Into Current Branch</b>
+					<div class="btn-row">
+						<select id="mergeBranchSelect" style="flex:1;"></select>
+						<button class="btn-amber" onclick="mergeBranch()">Merge Into Current</button>
+					</div>
+				</div>
+
+				<div class="section-box">
+					<b>4. Delete Branch</b>
+					<div class="btn-row">
+						<select id="deleteBranchSelect" style="flex:1;"></select>
+						<button class="btn-red" onclick="deleteBranch()">Delete Branch</button>
+					</div>
+					<div class="btn-row" style="font-size:12px; color:#cbd5e1;">
+						<label style="display:flex; align-items:center; gap:5px;">
+							<input id="deleteRemoteBranchCheck" type="checkbox" />
+							Also delete from GitHub (<code>origin</code>)
+						</label>
+						<label style="display:flex; align-items:center; gap:5px;">
+							<input id="forceDeleteBranchCheck" type="checkbox" />
+							Force delete (<code>-D</code>)
+						</label>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- INSPECT NOTE & DIFF MODAL -->
+	<div id="inspectModal" class="modal-backdrop">
+		<div class="modal">
+			<div class="modal-header">
+				<span id="inspectTitle">Inspect Commit</span>
+				<button class="btn-xs" onclick="closeInspectModal()">Close</button>
+			</div>
+			<div class="modal-body">
+				<div>
+					<button class="btn-xs" onclick="toggleCommitNote()">Toggle Commit Note / Metadata</button>
+					<pre id="inspectMeta" class="diff-preview" style="display:none; margin-top:6px;"></pre>
+				</div>
+
+				<div class="btn-row">
+					<label for="inspectFileSelect" style="font-weight:600;">Changed File:</label>
+					<select id="inspectFileSelect" style="flex:1;" onchange="renderSelectedInspectDiff()"></select>
+				</div>
+
+				<div id="inspectDiffOutput" class="modal-diff"></div>
+			</div>
+		</div>
+	</div>
+
+	<script>
+		let currentState = null;
+		let currentInspectData = null;
+
+		function formatColoredDiff(rawText) {
+			const lines = String(rawText || '').split('\n');
+			return lines
+				.map((line) => {
+					const esc = escapeHtml(line);
+					if (line.startsWith('+') && !line.startsWith('+++')) {
+						return `<span class="diff-line-add">${esc}</span>`;
+					}
+					if (line.startsWith('-') && !line.startsWith('---')) {
+						return `<span class="diff-line-del">${esc}</span>`;
+					}
+					if (line.startsWith('@@')) {
+						return `<span class="diff-line-hunk">${esc}</span>`;
+					}
+					return esc;
+				})
+				.join('\n');
+		}
+
+		function showBanner(msg, isInfo = false, showInit = false) {
+			const el = document.getElementById('alertBanner');
+			const txt = document.getElementById('alertText');
+			const initBtn = document.getElementById('initRepoBtn');
+			txt.textContent = msg;
+			el.className = isInfo ? 'alert-banner info' : 'alert-banner';
+			initBtn.style.display = showInit ? 'inline-flex' : 'none';
+			el.style.display = 'flex';
+		}
+
+		function hideBanner() {
+			document.getElementById('alertBanner').style.display = 'none';
+		}
+
+		function logCommand(cmd, output) {
+			const footer = document.getElementById('commandLog');
+			footer.textContent = `$ ${cmd}\n${output}`;
+		}
+
+		async function loadState() {
+			const res = await fetch('/api/state');
+			const state = await res.json();
+			currentState = state;
+			renderAll(state);
+		}
+
+		function renderAll(state) {
+			const presetSelect = document.getElementById('presetSelect');
+			presetSelect.innerHTML = '';
+			(state.presets || []).forEach((p) => {
+				const opt = document.createElement('option');
+				opt.value = p.path;
+				opt.textContent = p.name;
+				if (state.activeRepoPath && p.path.toLowerCase() === state.activeRepoPath.toLowerCase()) {
+					opt.selected = true;
+				}
+				presetSelect.appendChild(opt);
+			});
+
+			document.getElementById('repoPathInput').value = state.activeRepoPath || '';
+
+			if (!state.ok) {
+				document.getElementById('branchPill').textContent = 'Branch: Not Initialized';
+				document.getElementById('syncPill').textContent = state.error || 'Not a Git repo';
+				document.getElementById('modalGitStatus').textContent = 'Not initialized yet';
+				document.getElementById('modalInitBtn').disabled = false;
+				showBanner(
+					state.error || 'Could not load Git repository.',
+					false,
+					state.isGitRepo === false
+				);
+				return;
+			}
+
+			document.getElementById('modalGitStatus').textContent = 'Git already initialized (.git found)';
+			document.getElementById('modalInitBtn').disabled = true;
+			document.getElementById('branchPill').textContent = `Branch: ${state.currentBranch}`;
+
+			document.getElementById('quickOriginInput').value = state.originUrl || '';
+			document.getElementById('setupOriginInput').value = state.originUrl || '';
+			document.getElementById('gitUserNameInput').value = state.gitUserName || '';
+			document.getElementById('gitUserEmailInput').value = state.gitUserEmail || '';
+
+			let syncLabel = 'No GitHub link yet';
+			if (state.hasOrigin) {
+				if (!state.hasUpstream) {
+					syncLabel = 'Connected • Ready to push first commit';
+				} else if (state.aheadCount === 0 && state.behindCount === 0) {
+					syncLabel = 'Synced with GitHub';
+				} else {
+					syncLabel = `${state.aheadCount} ahead • ${state.behindCount} behind GitHub`;
+				}
+			}
+			document.getElementById('syncPill').textContent = syncLabel;
+			document.getElementById('originUrlLabel').textContent =
+				state.originUrl || 'No GitHub link connected yet';
+
+			const conflictBox = document.getElementById('conflictBox');
+			const conflictList = document.getElementById('conflictList');
+			const conflicts = state.conflictedFiles || [];
+			if (conflicts.length > 0) {
+				conflictBox.style.display = 'flex';
+				conflictList.innerHTML = '';
+				conflicts.forEach((file) => {
+					const item = document.createElement('div');
+					item.className = 'conflict-item';
+					item.innerHTML = `
+            <div class="file-name" style="color:#fecaca;">${escapeHtml(file)}</div>
+            <div class="btn-row">
+              <button class="btn-blue btn-xs" onclick="resolveConflict('${escapeAttr(file)}', 'ours')">Keep Mine</button>
+              <button class="btn-purple btn-xs" onclick="resolveConflict('${escapeAttr(file)}', 'theirs')">Keep GitHub</button>
+              <button class="btn-green btn-xs" onclick="resolveConflict('${escapeAttr(file)}', 'mark')">I Fixed It Manually</button>
+            </div>
+          `;
+					conflictList.appendChild(item);
+				});
+			} else {
+				conflictBox.style.display = 'none';
+			}
+
+			const fileList = document.getElementById('fileList');
+			const files = state.files || [];
+			document.getElementById('fileCountBadge').textContent = `${files.length} file(s)`;
+			fileList.innerHTML = '';
+
+			if (files.length === 0) {
+				fileList.innerHTML = '<div class="step-sub" style="padding:10px; text-align:center;">Working tree clean — no uncommitted edits.</div>';
+			} else {
+				files.forEach((f) => {
+					const row = document.createElement('div');
+					row.className = 'file-row';
+
+					let badgeHtml = `<span class="badge badge-unstaged">EDITED</span>`;
+					if (f.isConflicted) badgeHtml = `<span class="badge badge-conflict">CONFLICT</span>`;
+					else if (f.isUntracked) badgeHtml = `<span class="badge badge-untracked">NEW</span>`;
+					else if (f.isStaged) badgeHtml = `<span class="badge badge-staged">STAGED</span>`;
+
+					const actionBtns = [];
+					actionBtns.push(`<button class="btn-xs" onclick="viewDiff('${escapeAttr(f.path)}', ${f.isStaged})">Diff</button>`);
+
+					if (f.isStaged) {
+						actionBtns.push(`<button class="btn-xs" onclick="runAction('unstage-file', '', '${escapeAttr(f.path)}')">Unstage</button>`);
+					} else {
+						actionBtns.push(`<button class="btn-blue btn-xs" onclick="runAction('stage-file', '', '${escapeAttr(f.path)}')">Stage</button>`);
+					}
+
+					if (f.isUntracked) {
+						actionBtns.push(`<button class="btn-red btn-xs" onclick="confirmDeleteUntracked('${escapeAttr(f.path)}')">Delete</button>`);
+					} else {
+						actionBtns.push(`<button class="btn-red btn-xs" onclick="confirmDiscardFile('${escapeAttr(f.path)}')">Reset</button>`);
+					}
+
+					row.innerHTML = `
+            <div class="file-info">
+              ${badgeHtml}
+              <span class="file-name" title="${escapeAttr(f.path)}">${escapeHtml(f.path)}</span>
+            </div>
+            <div class="btn-row">${actionBtns.join('')}</div>
+          `;
+					fileList.appendChild(row);
+				});
+			}
+
+			const localList = document.getElementById('localCommitList');
+			const localCommits = state.localCommits || [];
+			document.getElementById('undoCommitBtn').disabled = localCommits.length === 0;
+			localList.innerHTML = '';
+
+			if (localCommits.length === 0) {
+				localList.innerHTML = '<div class="step-sub" style="padding:10px; text-align:center;">No local commits yet. Stage your files in Step 1 and click Commit Staged.</div>';
+			} else {
+				localCommits.forEach((c) => {
+					const card = document.createElement('div');
+					card.className = 'commit-card';
+					const statusTag = c.isUnpushed
+						? '<span class="badge badge-unstaged">UNPUSHED</span>'
+						: '<span class="badge badge-staged">ON GITHUB</span>';
+					card.innerHTML = `
+            <div class="commit-top">
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span class="hash">${escapeHtml(c.hash)}</span>
+                ${statusTag}
+              </div>
+              <div class="btn-row">
+                <button class="btn-xs" onclick="inspectCommit('${escapeAttr(c.hash)}')">Inspect</button>
+                <button class="btn-xs" onclick="checkoutCommit('${escapeAttr(c.hash)}')">Checkout</button>
+              </div>
+            </div>
+            <div class="commit-subject">${escapeHtml(c.subject)}</div>
+            <div class="step-sub">${escapeHtml(c.author)} • ${escapeHtml(c.date)}</div>
+          `;
+					localList.appendChild(card);
+				});
+			}
+
+			const remoteList = document.getElementById('remoteCommitList');
+			const remoteCommits = state.remoteCommits || [];
+			remoteList.innerHTML = '';
+
+			if (remoteCommits.length === 0) {
+				remoteList.innerHTML = '<div class="step-sub" style="padding:10px; text-align:center;">No remote commits on GitHub yet. Paste your repo link above and push your commits!</div>';
+			} else {
+				remoteCommits.forEach((c) => {
+					const card = document.createElement('div');
+					card.className = 'commit-card';
+					card.innerHTML = `
+            <div class="commit-top">
+              <span class="hash">${escapeHtml(c.hash)}</span>
+              <button class="btn-xs" onclick="inspectCommit('${escapeAttr(c.hash)}')">Inspect</button>
+            </div>
+            <div class="commit-subject">${escapeHtml(c.subject)}</div>
+            <div class="step-sub">${escapeHtml(c.author)} • ${escapeHtml(c.date)}</div>
+          `;
+					remoteList.appendChild(card);
+				});
+			}
+
+			populateBranchSelects(state);
+		}
+
+		function populateBranchSelects(state) {
+			const branches = state.localBranches || [];
+			const current = state.currentBranch;
+
+			const checkoutSel = document.getElementById('checkoutBranchSelect');
+			const mergeSel = document.getElementById('mergeBranchSelect');
+			const deleteSel = document.getElementById('deleteBranchSelect');
+
+			checkoutSel.innerHTML = '';
+			mergeSel.innerHTML = '';
+			deleteSel.innerHTML = '';
+
+			branches.forEach((b) => {
+				checkoutSel.appendChild(new Option(b === current ? `${b} (current)` : b, b));
+				if (b !== current) {
+					mergeSel.appendChild(new Option(b, b));
+					deleteSel.appendChild(new Option(b, b));
+				}
+			});
+
+			if (mergeSel.options.length === 0) {
+				mergeSel.appendChild(new Option('(No other local branches)', ''));
+			}
+			if (deleteSel.options.length === 0) {
+				deleteSel.appendChild(new Option('(No other local branches to delete)', ''));
+			}
+		}
+
+		function onPresetChange() {
+			const chosen = document.getElementById('presetSelect').value;
+			document.getElementById('repoPathInput').value = chosen;
+			loadCustomPath(false);
+		}
+
+		async function loadCustomPath(savePreset) {
+			const repoPath = document.getElementById('repoPathInput').value.trim();
+			if (!repoPath) return;
+
+			let presetName = '';
+			if (savePreset) {
+				presetName = prompt('Preset label (leave blank to use folder name):', '') || '';
+			}
+
+			const res = await fetch('/api/repo/select', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ repoPath, savePreset, presetName })
+			});
+			const data = await res.json();
+			if (!data.ok) {
+				showBanner(data.output || 'Failed to load path.');
+				return;
+			}
+
+			currentState = data.state;
+			renderAll(data.state);
+			if (data.state && data.state.ok) {
+				if (data.pickedFile) {
+					showBanner(`Loaded repo folder from file: ${data.pickedFile}`, true);
+				} else if (savePreset) {
+					showBanner('Saved folder to presets.json!', true);
+				} else {
+					hideBanner();
+				}
+			}
+		}
+
+		async function runAction(action, message = '', target = '', options = {}) {
+			const res = await fetch('/api/action', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ action, message, target, options })
+			});
+			const data = await res.json();
+			logCommand(data.cmd || action, data.output || '');
+
+			if (!data.ok) {
+				showBanner(data.friendlyError || data.output || 'Command failed.');
+			} else if (data.friendlyError) {
+				showBanner(data.friendlyError);
+			} else {
+				hideBanner();
+			}
+
+			if (data.state) {
+				currentState = data.state;
+				renderAll(data.state);
+			}
+			return data;
+		}
+
+		// Repo & GitHub Setup Actions
+		function openSetupModal() {
+			document.getElementById('setupModal').classList.add('open');
+		}
+		function closeSetupModal() {
+			document.getElementById('setupModal').classList.remove('open');
+		}
+
+		async function saveOriginFromCard() {
+			const url = document.getElementById('quickOriginInput').value.trim();
+			const res = await runAction('set-origin', '', url, { fetchAfter: true });
+			if (res && res.ok) {
+				showBanner(`Connected GitHub link: ${url}`, true);
+			}
+		}
+
+		async function saveOriginFromModal() {
+			const url = document.getElementById('setupOriginInput').value.trim();
+			const res = await runAction('set-origin', '', url, { fetchAfter: true });
+			if (res && res.ok) {
+				showBanner(`Connected GitHub link: ${url}`, true);
+			}
+		}
+
+		async function removeOrigin() {
+			if (!confirm('Disconnect GitHub (origin) URL from this local repository?')) return;
+			await runAction('remove-origin');
+		}
+
+		async function saveGitIdentity() {
+			const name = document.getElementById('gitUserNameInput').value.trim();
+			const email = document.getElementById('gitUserEmailInput').value.trim();
+			const global = document.getElementById('globalIdentityCheck').checked;
+			const res = await runAction('set-identity', '', '', { name, email, global });
+			if (res && res.ok) {
+				showBanner(`Saved Git author: ${name} <${email}>`, true);
+			}
+		}
+
+		function commitStaged() {
+			const msg = document.getElementById('commitMessage').value.trim();
+			runAction('commit', msg).then((res) => {
+				if (res && res.ok) {
+					document.getElementById('commitMessage').value = '';
+				}
+			});
+		}
+
+		function confirmDiscardFile(filePath) {
+			if (confirm(`Discard all uncommitted edits in "${filePath}"? This cannot be undone.`)) {
+				runAction('discard-file', '', filePath);
+			}
+		}
+
+		function confirmDeleteUntracked(filePath) {
+			if (confirm(`Permanently delete untracked file "${filePath}" from disk?`)) {
+				runAction('delete-untracked', '', filePath);
+			}
+		}
+
+		function confirmResetHard() {
+			if (
+				confirm(
+					'Reset ALL Working Tree & Staging changes back to the last commit? Any uncommitted edits will be lost.'
+				)
+			) {
+				runAction('reset-hard-head');
+			}
+		}
+
+		function confirmUndoCommit() {
+			const latest = currentState && currentState.localCommits && currentState.localCommits[0];
+			if (!latest) return;
+
+			const warnPushed = !latest.isUnpushed
+				? '\n\nWARNING: This commit is already pushed to GitHub (origin). Undoing it will rewrite shared history!'
+				: '';
+
+			if (
+				confirm(
+					`Undo your latest commit (${latest.hash}: "${latest.subject}") and keep your code changes in Working Tree so you can edit or recommit?${warnPushed}`
+				)
+			) {
+				runAction('undo-last-commit', '', 'mixed');
+			}
+		}
+
+		function safePull(mode) {
+			const hasEdits = currentState && currentState.files && currentState.files.length > 0;
+			if (hasEdits) {
+				if (
+					!confirm(
+						'You still have uncommitted changes in Step 1. Pulling now might cause conflicts if GitHub touched the same files. Continue anyway?'
+					)
+				) {
+					return;
+				}
+			}
+			runAction(mode);
+		}
+
+		function resolveConflict(filePath, mode) {
+			runAction('resolve-conflict', filePath, mode, { mode });
+		}
+
+		function checkoutCommit(hash) {
+			if (
+				confirm(
+					`Inspect snapshot at commit ${hash}? This puts your repo into Detached HEAD mode (you can switch back to your branch anytime).`
+				)
+			) {
+				runAction('checkout', '', hash);
+			}
+		}
+
+		async function viewDiff(filePath, staged) {
+			const res = await fetch('/api/diff', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ filePath, staged })
+			});
+			const data = await res.json();
+			document.getElementById('quickDiffBox').innerHTML = formatColoredDiff(
+				data.diff || '(No diff output)'
+			);
+		}
+
+		function openBranchModal() {
+			document.getElementById('branchModal').classList.add('open');
+		}
+		function closeBranchModal() {
+			document.getElementById('branchModal').classList.remove('open');
+		}
+
+		async function createBranch() {
+			const name = document.getElementById('newBranchName').value.trim();
+			const pushToOrigin = document.getElementById('pushNewBranchCheck').checked;
+			if (!name) return;
+			const res = await runAction('create-branch', '', name, { pushToOrigin });
+			if (res.ok) {
+				document.getElementById('newBranchName').value = '';
+				closeBranchModal();
+			}
+		}
+
+		async function switchBranch() {
+			const name = document.getElementById('checkoutBranchSelect').value;
+			if (!name) return;
+			const res = await runAction('checkout', '', name);
+			if (res.ok) closeBranchModal();
+		}
+
+		async function mergeBranch() {
+			const name = document.getElementById('mergeBranchSelect').value;
+			if (!name) return;
+			await runAction('merge-branch', '', name);
+			closeBranchModal();
+		}
+
+		async function deleteBranch() {
+			const name = document.getElementById('deleteBranchSelect').value;
+			if (!name) return;
+			const deleteRemote = document.getElementById('deleteRemoteBranchCheck').checked;
+			const force = document.getElementById('forceDeleteBranchCheck').checked;
+			if (
+				!confirm(
+					`Delete branch "${name}"${deleteRemote ? ' locally AND on GitHub (origin)' : ' locally'}?`
+				)
+			) {
+				return;
+			}
+			const res = await runAction('delete-branch', '', name, { deleteRemote, force });
+			if (res.ok) closeBranchModal();
+		}
+
+		async function inspectCommit(hash) {
+			const res = await fetch('/api/commit-detail', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ hash })
+			});
+			const data = await res.json();
+			if (!data.ok) return;
+
+			currentInspectData = data;
+			document.getElementById('inspectTitle').textContent = `Inspect Commit ${data.hash}`;
+			document.getElementById('inspectMeta').textContent = data.metadata;
+			document.getElementById('inspectMeta').style.display = 'none';
+
+			const sel = document.getElementById('inspectFileSelect');
+			sel.innerHTML = '';
+			(data.changedFiles || []).forEach((f) => {
+				sel.appendChild(new Option(`[${f.status}] ${f.path}`, f.path));
+			});
+			sel.appendChild(new Option('Show All Files', '__ALL__'));
+
+			renderSelectedInspectDiff();
+			document.getElementById('inspectModal').classList.add('open');
+		}
+
+		function toggleCommitNote() {
+			const meta = document.getElementById('inspectMeta');
+			meta.style.display = meta.style.display === 'none' ? 'block' : 'none';
+		}
+
+		function renderSelectedInspectDiff() {
+			if (!currentInspectData) return;
+			const chosen = document.getElementById('inspectFileSelect').value;
+			const out = document.getElementById('inspectDiffOutput');
+			const raw =
+				chosen === '__ALL__'
+					? currentInspectData.fullDiff
+					: (currentInspectData.perFileDiffs && currentInspectData.perFileDiffs[chosen]) ||
+					currentInspectData.fullDiff;
+			out.innerHTML = formatColoredDiff(raw);
+		}
+
+		function closeInspectModal() {
+			document.getElementById('inspectModal').classList.remove('open');
+		}
+
+		function escapeHtml(str) {
+			return String(str || '')
+				.replace(/&/g, '&amp;')
+				.replace(/</g, '&lt;')
+				.replace(/>/g, '&gt;')
+				.replace(/"/g, '&quot;');
+		}
+
+		function escapeAttr(str) {
+			return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+		}
+
+		loadState();
+	</script>
+</body>
+
+</html>
