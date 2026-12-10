@@ -88,37 +88,37 @@ function translateGitError(rawOutput = '') {
 	if (!msg) return '';
 
 	if (/not a git repository/i.test(msg)) {
-		return 'This folder is not a Git repository yet. Click "Initialize Git Here" above to start tracking it.';
+		return 'Folder ini belum menjadi repository Git. Klik "Initialize Git Here" di atas untuk mulai melacaknya.';
 	}
 	if (/Author identity unknown|Please tell me who you are/i.test(msg)) {
-		return 'Git does not know your Name and Email yet. Click "Repo & GitHub Setup" at the top to enter your Git Name & Email.';
+		return 'Git belum mengetahui Nama dan Email kamu. Klik "Repo & GitHub Setup" di atas untuk mengisinya.';
 	}
 	if (/non-fast-forward|fetch first|Updates were rejected/i.test(msg)) {
-		return 'GitHub has newer commits that you do not have yet. Click "Pull from origin" or "Pull --rebase" first, then try pushing again.';
+		return 'GitHub memiliki commit lebih baru dari cabang lokal. Klik "Pull --rebase" untuk menggabungkannya, atau "Force Push" jika sengaja rollback commit.';
 	}
 	if (/Please commit your changes or stash them|Your local changes to the following files would be overwritten/i.test(msg)) {
-		return 'You have unfinished local edits that would be overwritten. Commit them first or reset/discard them before pulling or switching branches.';
+		return 'Ada perubahan lokal yang belum di-commit dan akan tertimpa. Commit atau reset terlebih dahulu sebelum pull atau pindah branch.';
 	}
 	if (/CONFLICT|Automatic merge failed|fix conflicts/i.test(msg)) {
-		return 'Merge conflict! Both you and GitHub edited the same lines. Use the conflict box in Step 1 to pick Mine, GitHub, or fix the file manually.';
+		return 'Merge conflict! Kamu dan GitHub mengubah baris yang sama. Gunakan kotak conflict di Step 1 untuk memilih versi Mine, GitHub, atau perbaiki manual.';
 	}
 	if (/Authentication failed|could not read Username|Permission denied/i.test(msg)) {
-		return 'GitHub login/permission failed. Check your GitHub credentials or SSH key on this PC.';
+		return 'Login/izin GitHub gagal. Periksa kredensial GitHub (Windows Credential Manager) atau SSH key di PC ini.';
 	}
 	if (/Could not resolve host|unable to access|Repository not found/i.test(msg)) {
-		return 'Cannot reach that GitHub repository. Double-check the GitHub link (origin URL) and your internet connection.';
+		return 'Tidak dapat menjangkau repository GitHub tersebut. Periksa link GitHub (origin URL) dan koneksi internet.';
 	}
 	if (/no tracking information|has no upstream branch/i.test(msg)) {
-		return 'This branch is not on GitHub yet. Click "Push All to origin" in Step 2 first so GitHub knows about this branch.';
+		return 'Branch ini belum ada di GitHub. Klik "Push All" di Step 2 terlebih dahulu.';
 	}
 	if (/already exists/i.test(msg) && /branch/i.test(msg)) {
-		return 'A branch with that name already exists. Choose a different branch name.';
+		return 'Branch dengan nama tersebut sudah ada. Gunakan nama branch lain.';
 	}
 	if (/Cannot delete branch .* checked out/i.test(msg)) {
-		return 'You cannot delete the branch you are currently on. Switch to another branch first.';
+		return 'Tidak bisa menghapus branch yang sedang aktif dipakai. Pindah ke branch lain (misalnya main) terlebih dahulu.';
 	}
 	if (/is not fully merged/i.test(msg)) {
-		return 'That branch still has unmerged commits. Merge it first or use Force Delete if you are sure.';
+		return 'Branch tersebut memiliki commit yang belum di-merge. Centang "Force" untuk menghapus paksa (-D).';
 	}
 	return '';
 }
@@ -168,7 +168,7 @@ function sanitizeFilePath(filePath) {
 
 function sanitizeRemoteUrl(rawUrl) {
 	const cleaned = String(rawUrl || '').trim();
-	if (!cleaned || /["'`;&|<>]/.test(cleaned)) return '';
+	if (!cleaned || /["'`; &|<>]/.test(cleaned)) return '';
 	return cleaned;
 }
 
@@ -221,7 +221,7 @@ async function getRepoState() {
 		? remoteBranchesRes.rawStdout
 			.split('\n')
 			.map((b) => b.trim().replace(/^origin\//, ''))
-			.filter((b) => b && b !== 'HEAD')
+			.filter((b) => b && b !== 'HEAD' && b !== 'origin')
 		: [];
 
 	const localSet = new Set(localBranches);
@@ -380,6 +380,21 @@ function sendJson(res, statusCode, payload) {
 	res.end(JSON.stringify(payload));
 }
 
+function serveStaticFile(res, fileName, contentType) {
+	const filePath = path.join(__dirname, fileName);
+	fs.readFile(filePath, 'utf8', (err, content) => {
+		if (err) {
+			res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+			return res.end(`Could not load ${fileName}`);
+		}
+		res.writeHead(200, {
+			'Content-Type': `${contentType}; charset=utf-8`,
+			'Cache-Control': 'no-store'
+		});
+		res.end(content);
+	});
+}
+
 function parseBody(req) {
 	return new Promise((resolve) => {
 		let body = '';
@@ -400,16 +415,13 @@ const server = http.createServer(async (req, res) => {
 	const url = new URL(req.url, `http://localhost:${PORT}`);
 
 	if (req.method === 'GET' && url.pathname === '/') {
-		const htmlPath = path.join(__dirname, 'index.html');
-		fs.readFile(htmlPath, 'utf8', (err, html) => {
-			if (err) {
-				res.writeHead(500, { 'Content-Type': 'text/plain' });
-				return res.end('Could not load index.html');
-			}
-			res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-			res.end(html);
-		});
-		return;
+		return serveStaticFile(res, 'index.html', 'text/html');
+	}
+	if (req.method === 'GET' && url.pathname === '/style.css') {
+		return serveStaticFile(res, 'style.css', 'text/css');
+	}
+	if (req.method === 'GET' && url.pathname === '/app.js') {
+		return serveStaticFile(res, 'app.js', 'application/javascript');
 	}
 
 	if (req.method === 'GET' && url.pathname === '/api/state') {
@@ -556,7 +568,7 @@ const server = http.createServer(async (req, res) => {
 					ok: false,
 					cmd: 'git remote',
 					output: 'Please paste a valid GitHub repository URL (HTTPS or SSH).',
-					friendlyError: 'Paste a valid GitHub repo link first (e.g. https://github.com/username/repo.git).'
+					friendlyError: 'Tempel link repository GitHub yang valid terlebih dahulu (contoh: https://github.com/username/repo.git).'
 				};
 			} else {
 				const checkOrigin = await runGit('git remote get-url origin');
@@ -581,7 +593,7 @@ const server = http.createServer(async (req, res) => {
 					ok: false,
 					cmd: 'git config',
 					output: 'Both Name and Email are required.',
-					friendlyError: 'Please enter both your Git Name and Email.'
+					friendlyError: 'Isi Nama dan Email Git terlebih dahulu.'
 				};
 			} else {
 				const r1 = await runGit(`git config ${scopeFlag} user.name "${cleanName}"`);
@@ -643,13 +655,13 @@ const server = http.createServer(async (req, res) => {
 					ok: false,
 					cmd: 'git commit',
 					output: 'Please write a commit message first.',
-					friendlyError: 'Please write a short commit message before clicking Commit Staged.'
+					friendlyError: 'Tulis pesan commit terlebih dahulu sebelum klik Commit Staged.'
 				};
 			} else {
 				result = await runGit(`git commit -m "${msg}"`);
 			}
 		} else if (action === 'undo-last-commit') {
-			const mode = target === 'soft' ? '--soft' : '--mixed';
+			const mode = target === 'hard' ? '--hard' : target === 'soft' ? '--soft' : '--mixed';
 			result = await runGit(`git reset ${mode} HEAD~1`);
 		} else if (action === 'push') {
 			const branchRes = await runGit('git rev-parse --abbrev-ref HEAD');
@@ -657,6 +669,12 @@ const server = http.createServer(async (req, res) => {
 			result = br && br !== 'HEAD'
 				? await runGit(`git push -u origin ${br}`)
 				: await runGit('git push');
+		} else if (action === 'force-push') {
+			const branchRes = await runGit('git rev-parse --abbrev-ref HEAD');
+			const br = branchRes.ok ? branchRes.rawStdout : '';
+			result = br && br !== 'HEAD'
+				? await runGit(`git push --force-with-lease -u origin ${br}`)
+				: await runGit('git push --force-with-lease');
 		} else if (action === 'fetch') {
 			result = await runGit('git fetch --prune');
 		} else if (action === 'pull' || action === 'pull-rebase') {
@@ -676,7 +694,7 @@ const server = http.createServer(async (req, res) => {
 						ok: false,
 						cmd: `git pull ${flag}`.trim(),
 						output: `Branch "${br}" does not exist on GitHub (origin) yet.`,
-						friendlyError: `Branch "${br}" is only on your PC right now—click "Push All to origin" in Step 2 first to put it on GitHub.`
+						friendlyError: `Branch "${br}" baru ada di PC lokal—klik "Push All" di Step 2 terlebih dahulu.`
 					};
 				}
 			}
@@ -742,7 +760,7 @@ const server = http.createServer(async (req, res) => {
 					if (!pushRes.ok) {
 						result.friendlyError =
 							pushRes.friendlyError ||
-							'Local branch was created, but pushing it to GitHub failed.';
+							'Branch lokal berhasil dibuat, tetapi gagal di-push ke GitHub.';
 					}
 				}
 			}
@@ -756,40 +774,66 @@ const server = http.createServer(async (req, res) => {
 			if (!branchName) {
 				result = { ok: false, cmd: action, output: 'Select a branch to delete' };
 			} else {
-				const localCheck = await runGit(`git show-ref --verify --quiet refs/heads/${branchName}`);
-				const existsLocally = localCheck.ok;
-				const delFlag = opts.force ? '-D' : '-d';
-				const outputs = [];
-				const cmds = [];
-				let ok = true;
-				let friendlyError = '';
+				const currentRes = await runGit('git rev-parse --abbrev-ref HEAD');
+				const activeBranch = currentRes.ok ? currentRes.rawStdout : '';
 
-				if (existsLocally) {
-					const localDel = await runGit(`git branch ${delFlag} ${branchName}`);
-					cmds.push(localDel.cmd);
-					outputs.push(localDel.output);
-					if (!localDel.ok) {
-						ok = false;
-						friendlyError = localDel.friendlyError;
+				if (branchName === activeBranch) {
+					result = {
+						ok: false,
+						cmd: `git branch -D ${branchName}`,
+						output: `Cannot delete "${branchName}" because it is currently checked out.`,
+						friendlyError: `Pindah ke branch lain (seperti main) sebelum menghapus "${branchName}".`
+					};
+				} else {
+					const localCheck = await runGit(`git show-ref --verify --quiet refs/heads/${branchName}`);
+					const remoteTrackCheck = await runGit(`git show-ref --verify --quiet refs/remotes/origin/${branchName}`);
+					const existsLocally = localCheck.ok;
+					const existsRemoteTrack = remoteTrackCheck.ok;
+					const delFlag = opts.force ? '-D' : '-d';
+					const outputs = [];
+					const cmds = [];
+					let ok = true;
+					let friendlyError = '';
+
+					if (existsLocally) {
+						const localDel = await runGit(`git branch ${delFlag} "${branchName}"`);
+						cmds.push(localDel.cmd);
+						outputs.push(localDel.output);
+						if (!localDel.ok) {
+							ok = false;
+							friendlyError = localDel.friendlyError;
+						}
 					}
-				}
 
-				if (ok && (opts.deleteRemote || !existsLocally)) {
-					const remoteDel = await runGit(`git push origin --delete ${branchName}`);
-					cmds.push(remoteDel.cmd);
-					outputs.push(remoteDel.output);
-					if (!remoteDel.ok) {
-						ok = false;
-						friendlyError = remoteDel.friendlyError || friendlyError;
+					if (ok && (opts.deleteRemote || !existsLocally)) {
+						const remoteDel = await runGit(`git push origin --delete "${branchName}"`);
+						cmds.push(remoteDel.cmd);
+						outputs.push(remoteDel.output);
+						if (!remoteDel.ok) {
+							if (opts.force && existsRemoteTrack && /remote ref does not exist/i.test(remoteDel.output)) {
+								const pruneTrack = await runGit(`git branch -dr "origin/${branchName}"`);
+								cmds.push(pruneTrack.cmd);
+								outputs.push(pruneTrack.output);
+								ok = pruneTrack.ok;
+							} else {
+								ok = false;
+								friendlyError = remoteDel.friendlyError || friendlyError;
+							}
+						}
 					}
-				}
 
-				result = {
-					ok,
-					cmd: cmds.join(' && ') || `delete-branch ${branchName}`,
-					output: outputs.join('\n') || `Deleted branch ${branchName}`,
-					friendlyError
-				};
+					if (cmds.length === 0) {
+						ok = false;
+						outputs.push(`Branch "${branchName}" was not found locally or on origin.`);
+					}
+
+					result = {
+						ok,
+						cmd: cmds.join(' && ') || `delete-branch ${branchName}`,
+						output: outputs.join('\n'),
+						friendlyError
+					};
+				}
 			}
 		}
 
