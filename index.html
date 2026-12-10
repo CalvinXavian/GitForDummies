@@ -67,13 +67,13 @@
 
 		/* Header */
 		header {
-			background: rgba(15, 22, 38, 0.88);
+			background: rgba(15, 22, 38, 0.92);
 			backdrop-filter: blur(12px);
 			border-bottom: 1px solid var(--border);
 			padding: 12px 20px;
 			display: flex;
 			flex-direction: column;
-			gap: 10px;
+			gap: 8px;
 			position: sticky;
 			top: 0;
 			z-index: 20;
@@ -147,7 +147,8 @@
 			color: #fcd34d;
 		}
 
-		.path-bar {
+		.path-bar,
+		.branch-quick-bar {
 			display: flex;
 			flex-wrap: wrap;
 			align-items: center;
@@ -158,9 +159,35 @@
 			border-radius: 10px;
 		}
 
+		.branch-quick-bar {
+			background: rgba(11, 17, 32, 0.82);
+			border-color: rgba(139, 92, 246, 0.28);
+			justify-content: space-between;
+		}
+
+		.branch-group {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 6px;
+		}
+
+		.bar-divider {
+			width: 1px;
+			height: 20px;
+			background: var(--border);
+			margin: 0 2px;
+		}
+
+		@media (max-width: 980px) {
+			.bar-divider {
+				display: none;
+			}
+		}
+
 		.path-label {
-			font-size: 11px;
-			font-weight: 700;
+			font-size: 10.5px;
+			font-weight: 800;
 			text-transform: uppercase;
 			letter-spacing: 0.05em;
 			color: var(--dim);
@@ -173,8 +200,8 @@
 			color: var(--text);
 			border: 1px solid var(--border);
 			border-radius: 8px;
-			padding: 7px 11px;
-			font-size: 12.5px;
+			padding: 6px 10px;
+			font-size: 12px;
 			outline: none;
 			transition: border-color 0.15s, box-shadow 0.15s;
 		}
@@ -202,7 +229,7 @@
 			border: 1px solid var(--border-strong);
 			background: #1b263e;
 			color: var(--text);
-			padding: 7px 12px;
+			padding: 6px 11px;
 			border-radius: 8px;
 			font-size: 12px;
 			font-weight: 600;
@@ -680,6 +707,7 @@
 			display: flex;
 			justify-content: space-between;
 			align-items: center;
+			gap: 8px;
 			padding: 6px 10px;
 			background: #0e1526;
 			border-bottom: 1px solid var(--border);
@@ -706,19 +734,28 @@
 
 		.diff-line-add {
 			color: #4ade80;
-			background: rgba(74, 222, 128, 0.08);
+			background: rgba(74, 222, 128, 0.09);
 			display: block;
+			padding: 0 4px;
+			border-radius: 2px;
 		}
 
 		.diff-line-del {
 			color: #f87171;
-			background: rgba(248, 113, 113, 0.08);
+			background: rgba(248, 113, 113, 0.09);
 			display: block;
+			padding: 0 4px;
+			border-radius: 2px;
 		}
 
 		.diff-line-hunk {
 			color: #60a5fa;
+			background: rgba(59, 130, 246, 0.07);
 			display: block;
+			padding: 2px 4px;
+			margin-top: 4px;
+			border-radius: 2px;
+			font-weight: 600;
 		}
 
 		/* Footer Terminal Bar */
@@ -758,8 +795,8 @@
 		.modal-backdrop {
 			position: fixed;
 			inset: 0;
-			background: rgba(2, 6, 23, 0.8);
-			backdrop-filter: blur(5px);
+			background: rgba(2, 6, 23, 0.84);
+			backdrop-filter: blur(6px);
 			display: none;
 			align-items: center;
 			justify-content: center;
@@ -785,13 +822,23 @@
 			box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
 		}
 
+		/* Full-Screen Diff Modal */
+		.modal.modal-fullscreen {
+			max-width: 95vw;
+			width: 95vw;
+			height: 92vh;
+			max-height: 92vh;
+		}
+
 		.modal-header {
 			padding: 13px 16px;
 			background: var(--surface);
 			border-bottom: 1px solid var(--border);
 			display: flex;
+			flex-wrap: wrap;
 			justify-content: space-between;
 			align-items: center;
+			gap: 10px;
 			font-weight: 700;
 			font-size: 14px;
 		}
@@ -802,6 +849,7 @@
 			display: flex;
 			flex-direction: column;
 			gap: 12px;
+			flex: 1;
 		}
 
 		.section-box {
@@ -820,10 +868,17 @@
 			background: #070b14;
 			border: 1px solid var(--border);
 			border-radius: 8px;
-			padding: 10px;
+			padding: 12px;
 			font-family: ui-monospace, Consolas, monospace;
-			font-size: 11.5px;
-			white-space: pre-wrap;
+			font-size: 12px;
+			line-height: 1.55;
+			white-space: pre;
+		}
+
+		.modal-fullscreen .modal-diff {
+			max-height: none;
+			flex: 1;
+			font-size: 12.5px;
 		}
 
 		kbd {
@@ -852,11 +907,12 @@
 
 			<div class="btn-row">
 				<button class="btn-blue" onclick="openSetupModal()">Repo & GitHub Setup</button>
-				<button class="btn-purple" onclick="openBranchModal()">Branches & GitHub</button>
+				<button class="btn-purple" onclick="openBranchModal()">Merge & Advanced Branches</button>
 				<button onclick="loadState()">↻ Refresh</button>
 			</div>
 		</div>
 
+		<!-- Project Preset & Path Bar -->
 		<div class="path-bar">
 			<span class="path-label">Project</span>
 			<select id="presetSelect" onchange="onPresetChange()" title="Saved repo presets"></select>
@@ -864,6 +920,48 @@
 				placeholder="Paste folder path OR any file path inside a repo (press Enter to load)..." />
 			<button class="btn-blue" onclick="loadCustomPath(false)">Load</button>
 			<button class="btn-green" onclick="loadCustomPath(true)">★ Save Preset</button>
+		</div>
+
+		<!-- Fast-Access Branches Bar (Switch, Create, Delete) -->
+		<div class="branch-quick-bar">
+			<!-- Switch Branch -->
+			<div class="branch-group">
+				<span class="path-label" style="color:#c4b5fd;">Branches</span>
+				<select id="quickSwitchBranchSelect" title="Select branch to switch"></select>
+				<button class="btn-blue btn-xs" onclick="quickSwitchBranch()">⇄ Switch</button>
+			</div>
+
+			<div class="bar-divider"></div>
+
+			<!-- Create Branch -->
+			<div class="branch-group">
+				<input id="quickNewBranchInput" type="text" placeholder="New branch (e.g. feat/ui)..."
+					style="width:185px; padding:5px 9px; font-size:11.5px;" />
+				<label style="font-size:11px; color:#cbd5e1; display:flex; align-items:center; gap:4px; cursor:pointer;"
+					title="Also push this new branch to GitHub immediately">
+					<input id="quickPushNewBranchCheck" type="checkbox" checked />
+					+ GitHub
+				</label>
+				<button class="btn-green btn-xs" onclick="quickCreateBranch()">+ Create</button>
+			</div>
+
+			<div class="bar-divider"></div>
+
+			<!-- Delete Branch -->
+			<div class="branch-group">
+				<select id="quickDeleteBranchSelect" title="Select branch to delete"></select>
+				<label style="font-size:11px; color:#fca5a5; display:flex; align-items:center; gap:4px; cursor:pointer;"
+					title="Also delete branch from GitHub (origin)">
+					<input id="quickDeleteRemoteCheck" type="checkbox" />
+					Remote
+				</label>
+				<label style="font-size:11px; color:#fcd34d; display:flex; align-items:center; gap:4px; cursor:pointer;"
+					title="Force delete unmerged branch (-D)">
+					<input id="quickForceDeleteCheck" type="checkbox" />
+					Force
+				</label>
+				<button class="btn-red btn-xs" onclick="quickDeleteBranch()">🗑 Delete</button>
+			</div>
 		</div>
 	</header>
 
@@ -924,8 +1022,15 @@
 
 			<div class="diff-drawer">
 				<div class="diff-drawer-header" onclick="toggleQuickDiffDrawer()">
-					<span id="diffDrawerTitle">Quick File Diff Preview</span>
-					<span id="diffDrawerToggle">Hide ▾</span>
+					<span id="diffDrawerTitle"
+						style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Quick
+						File Diff Preview</span>
+					<div class="btn-row" onclick="event.stopPropagation()">
+						<button class="btn-blue btn-xs" onclick="openWorkspaceDiffModal()"
+							title="Open full-screen diff viewer">⛶ Full Screen</button>
+						<span id="diffDrawerToggle" onclick="toggleQuickDiffDrawer()" style="padding-left:4px;">Hide
+							▾</span>
+					</div>
 				</div>
 				<div id="quickDiffBox" class="diff-preview">Click "Diff" on any file above to inspect line changes.
 				</div>
@@ -1002,6 +1107,29 @@
 		<footer id="commandLog">Ready.</footer>
 	</div>
 
+	<!-- FULL-SCREEN WORKSPACE FILE DIFF MODAL -->
+	<div id="workspaceDiffModal" class="modal-backdrop" onclick="backdropClose(event, 'workspaceDiffModal')">
+		<div class="modal modal-fullscreen">
+			<div class="modal-header">
+				<div class="btn-row" style="min-width:0; flex:1;">
+					<span id="wsDiffBadge" class="badge badge-unstaged">EDITED</span>
+					<span id="wsDiffModalTitle"
+						style="font-family:ui-monospace, Consolas, monospace; overflow:hidden; text-overflow:ellipsis;">Workspace
+						File Diff</span>
+				</div>
+				<div class="btn-row">
+					<button id="wsDiffStageToggleBtn" class="btn-blue btn-xs" onclick="toggleStageFromDiffModal()">+
+						Stage File</button>
+					<button class="btn-xs" onclick="refreshWorkspaceDiffModal()">↻ Reload Diff</button>
+					<button class="btn-xs" onclick="closeWorkspaceDiffModal()">Close <kbd>Esc</kbd></button>
+				</div>
+			</div>
+			<div class="modal-body">
+				<div id="wsDiffModalOutput" class="modal-diff">Select a file in Step 1 and click Diff.</div>
+			</div>
+		</div>
+	</div>
+
 	<!-- REPO & GITHUB SETUP MODAL -->
 	<div id="setupModal" class="modal-backdrop" onclick="backdropClose(event, 'setupModal')">
 		<div class="modal">
@@ -1060,7 +1188,7 @@
 		</div>
 	</div>
 
-	<!-- BRANCH MODAL -->
+	<!-- BRANCH MODAL (Merge & Full Controls) -->
 	<div id="branchModal" class="modal-backdrop" onclick="backdropClose(event, 'branchModal')">
 		<div class="modal">
 			<div class="modal-header">
@@ -1120,7 +1248,7 @@
 
 	<!-- INSPECT NOTE & DIFF MODAL -->
 	<div id="inspectModal" class="modal-backdrop" onclick="backdropClose(event, 'inspectModal')">
-		<div class="modal">
+		<div class="modal modal-fullscreen">
 			<div class="modal-header">
 				<span id="inspectTitle">Inspect Commit</span>
 				<button class="btn-xs" onclick="closeInspectModal()">Close <kbd>Esc</kbd></button>
@@ -1146,6 +1274,11 @@
 		let currentState = null;
 		let currentInspectData = null;
 		let originEditorManualOpen = false;
+		let activeWorkspaceDiff = {
+			filePath: '',
+			staged: false,
+			rawDiff: ''
+		};
 
 		function formatColoredDiff(rawText) {
 			const lines = String(rawText || '').split('\n');
@@ -1211,6 +1344,7 @@
 
 		document.addEventListener('keydown', (e) => {
 			if (e.key === 'Escape') {
+				closeWorkspaceDiffModal();
 				closeSetupModal();
 				closeBranchModal();
 				closeInspectModal();
@@ -1219,6 +1353,10 @@
 
 		document.getElementById('repoPathInput').addEventListener('keydown', (e) => {
 			if (e.key === 'Enter') loadCustomPath(false);
+		});
+
+		document.getElementById('quickNewBranchInput').addEventListener('keydown', (e) => {
+			if (e.key === 'Enter') quickCreateBranch();
 		});
 
 		document.getElementById('commitMessage').addEventListener('keydown', (e) => {
@@ -1273,7 +1411,6 @@
 			document.getElementById('gitUserNameInput').value = state.gitUserName || '';
 			document.getElementById('gitUserEmailInput').value = state.gitUserEmail || '';
 
-			// Auto-collapse inline origin box if already connected unless user clicked Edit Link
 			const inlineOriginBox = document.getElementById('inlineOriginBox');
 			if (state.hasOrigin && !originEditorManualOpen) {
 				inlineOriginBox.style.display = 'none';
@@ -1343,7 +1480,8 @@
 					else if (f.isStaged) badgeHtml = `<span class="badge badge-staged">STAGED</span>`;
 
 					const actionBtns = [];
-					actionBtns.push(`<button class="btn-xs" onclick="viewDiff('${escapeAttr(f.path)}', ${f.isStaged})">Diff</button>`);
+					actionBtns.push(`<button class="btn-xs" onclick="viewDiff('${escapeAttr(f.path)}', ${f.isStaged}, false)">Diff</button>`);
+					actionBtns.push(`<button class="btn-purple btn-xs" onclick="viewDiff('${escapeAttr(f.path)}', ${f.isStaged}, true)" title="Open full screen diff">⛶</button>`);
 
 					if (f.isStaged) {
 						actionBtns.push(`<button class="btn-xs" onclick="runAction('unstage-file', '', '${escapeAttr(f.path)}')">Unstage</button>`);
@@ -1431,6 +1569,7 @@
 			}
 
 			populateBranchSelects(state);
+			syncWorkspaceDiffModalState();
 		}
 
 		function populateBranchSelects(state) {
@@ -1440,16 +1579,26 @@
 			const checkoutSel = document.getElementById('checkoutBranchSelect');
 			const mergeSel = document.getElementById('mergeBranchSelect');
 			const deleteSel = document.getElementById('deleteBranchSelect');
+			const quickSwitchSel = document.getElementById('quickSwitchBranchSelect');
+			const quickDeleteSel = document.getElementById('quickDeleteBranchSelect');
 
 			checkoutSel.innerHTML = '';
 			mergeSel.innerHTML = '';
 			deleteSel.innerHTML = '';
+			quickSwitchSel.innerHTML = '';
+			quickDeleteSel.innerHTML = '';
 
 			branches.forEach((b) => {
-				checkoutSel.appendChild(new Option(b === current ? `${b} (current)` : b, b));
+				const label = b === current ? `${b} (current)` : b;
+				checkoutSel.appendChild(new Option(label, b));
+				const qOpt = new Option(label, b);
+				if (b === current) qOpt.selected = true;
+				quickSwitchSel.appendChild(qOpt);
+
 				if (b !== current) {
 					mergeSel.appendChild(new Option(b, b));
 					deleteSel.appendChild(new Option(b, b));
+					quickDeleteSel.appendChild(new Option(b, b));
 				}
 			});
 
@@ -1458,6 +1607,47 @@
 			}
 			if (deleteSel.options.length === 0) {
 				deleteSel.appendChild(new Option('(No other local branches to delete)', ''));
+				quickDeleteSel.appendChild(new Option('(No deletable branch)', ''));
+			}
+		}
+
+		/* Fast-Access Branch Bar Handlers */
+		async function quickSwitchBranch() {
+			const name = document.getElementById('quickSwitchBranchSelect').value;
+			if (!name || (currentState && name === currentState.currentBranch)) return;
+			await runAction('checkout', '', name);
+		}
+
+		async function quickCreateBranch() {
+			const input = document.getElementById('quickNewBranchInput');
+			const name = input.value.trim();
+			const pushToOrigin = document.getElementById('quickPushNewBranchCheck').checked;
+			if (!name) {
+				input.focus();
+				return;
+			}
+			const res = await runAction('create-branch', '', name, { pushToOrigin });
+			if (res && res.ok) {
+				input.value = '';
+				showBanner(`Created & switched to branch "${name}"`, true);
+			}
+		}
+
+		async function quickDeleteBranch() {
+			const name = document.getElementById('quickDeleteBranchSelect').value;
+			if (!name) return;
+			const deleteRemote = document.getElementById('quickDeleteRemoteCheck').checked;
+			const force = document.getElementById('quickForceDeleteCheck').checked;
+			if (
+				!confirm(
+					`Delete branch "${name}"${deleteRemote ? ' locally AND on GitHub (origin)' : ' locally'}?`
+				)
+			) {
+				return;
+			}
+			const res = await runAction('delete-branch', '', name, { deleteRemote, force });
+			if (res && res.ok) {
+				showBanner(`Deleted branch "${name}"`, true);
 			}
 		}
 
@@ -1646,7 +1836,8 @@
 			}
 		}
 
-		async function viewDiff(filePath, staged) {
+		/* Workspace File Diff & Full-Screen Modal */
+		async function viewDiff(filePath, staged, openFull = false) {
 			toggleQuickDiffDrawer(true);
 			document.getElementById('diffDrawerTitle').textContent = `Diff: ${filePath}`;
 			const res = await fetch('/api/diff', {
@@ -1655,9 +1846,82 @@
 				body: JSON.stringify({ filePath, staged })
 			});
 			const data = await res.json();
-			document.getElementById('quickDiffBox').innerHTML = formatColoredDiff(
-				data.diff || '(No diff output)'
-			);
+			const rawDiff = data.diff || '(No diff output)';
+
+			activeWorkspaceDiff = { filePath, staged, rawDiff };
+			const coloredHtml = formatColoredDiff(rawDiff);
+			document.getElementById('quickDiffBox').innerHTML = coloredHtml;
+
+			if (openFull || document.getElementById('workspaceDiffModal').classList.contains('open')) {
+				openWorkspaceDiffModal();
+			}
+		}
+
+		function syncWorkspaceDiffModalState() {
+			const { filePath } = activeWorkspaceDiff;
+			if (!filePath) return;
+
+			const fileObj = (currentState && currentState.files || []).find((f) => f.path === filePath);
+			const isStaged = fileObj ? fileObj.isStaged : activeWorkspaceDiff.staged;
+			activeWorkspaceDiff.staged = isStaged;
+
+			const badge = document.getElementById('wsDiffBadge');
+			const toggleBtn = document.getElementById('wsDiffStageToggleBtn');
+
+			if (!fileObj) {
+				badge.className = 'badge badge-untracked';
+				badge.textContent = 'CLEAN / COMMITTED';
+				toggleBtn.disabled = true;
+			} else {
+				toggleBtn.disabled = false;
+				if (fileObj.isConflicted) {
+					badge.className = 'badge badge-conflict';
+					badge.textContent = 'CONFLICT';
+				} else if (fileObj.isUntracked) {
+					badge.className = 'badge badge-untracked';
+					badge.textContent = 'NEW';
+				} else if (isStaged) {
+					badge.className = 'badge badge-staged';
+					badge.textContent = 'STAGED';
+				} else {
+					badge.className = 'badge badge-unstaged';
+					badge.textContent = 'EDITED';
+				}
+
+				if (isStaged) {
+					toggleBtn.className = 'btn-xs';
+					toggleBtn.textContent = '− Unstage File';
+				} else {
+					toggleBtn.className = 'btn-blue btn-xs';
+					toggleBtn.textContent = '+ Stage File';
+				}
+			}
+		}
+
+		function openWorkspaceDiffModal() {
+			document.getElementById('wsDiffModalTitle').textContent =
+				activeWorkspaceDiff.filePath || 'Workspace File Diff';
+			document.getElementById('wsDiffModalOutput').innerHTML = activeWorkspaceDiff.rawDiff
+				? formatColoredDiff(activeWorkspaceDiff.rawDiff)
+				: 'Click "Diff" on any file in Step 1 first.';
+			syncWorkspaceDiffModalState();
+			document.getElementById('workspaceDiffModal').classList.add('open');
+		}
+
+		function closeWorkspaceDiffModal() {
+			document.getElementById('workspaceDiffModal').classList.remove('open');
+		}
+
+		async function refreshWorkspaceDiffModal() {
+			if (!activeWorkspaceDiff.filePath) return;
+			await viewDiff(activeWorkspaceDiff.filePath, activeWorkspaceDiff.staged, true);
+		}
+
+		async function toggleStageFromDiffModal() {
+			if (!activeWorkspaceDiff.filePath) return;
+			const action = activeWorkspaceDiff.staged ? 'unstage-file' : 'stage-file';
+			await runAction(action, '', activeWorkspaceDiff.filePath);
+			await viewDiff(activeWorkspaceDiff.filePath, !activeWorkspaceDiff.staged, true);
 		}
 
 		function openBranchModal() {
