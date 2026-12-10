@@ -927,7 +927,7 @@
 			<!-- Switch Branch -->
 			<div class="branch-group">
 				<span class="path-label" style="color:#c4b5fd;">Branches</span>
-				<select id="quickSwitchBranchSelect" title="Select branch to switch"></select>
+				<select id="quickSwitchBranchSelect" title="Select branch to switch (Local & GitHub)"></select>
 				<button class="btn-blue btn-xs" onclick="quickSwitchBranch()">⇄ Switch</button>
 			</div>
 
@@ -949,7 +949,7 @@
 
 			<!-- Delete Branch -->
 			<div class="branch-group">
-				<select id="quickDeleteBranchSelect" title="Select branch to delete"></select>
+				<select id="quickDeleteBranchSelect" title="Select branch to delete (Local & GitHub)"></select>
 				<label style="font-size:11px; color:#fca5a5; display:flex; align-items:center; gap:4px; cursor:pointer;"
 					title="Also delete branch from GitHub (origin)">
 					<input id="quickDeleteRemoteCheck" type="checkbox" />
@@ -1573,7 +1573,12 @@
 		}
 
 		function populateBranchSelects(state) {
-			const branches = state.localBranches || [];
+			const localBranches = state.localBranches || [];
+			const remoteBranches = (state.remoteBranches || [])
+				.map((b) => b.replace(/^origin\//, ''))
+				.filter((b) => b && b !== 'HEAD');
+
+			const allBranchNames = Array.from(new Set([...localBranches, ...remoteBranches]));
 			const current = state.currentBranch;
 
 			const checkoutSel = document.getElementById('checkoutBranchSelect');
@@ -1588,25 +1593,29 @@
 			quickSwitchSel.innerHTML = '';
 			quickDeleteSel.innerHTML = '';
 
-			branches.forEach((b) => {
-				const label = b === current ? `${b} (current)` : b;
+			allBranchNames.forEach((b) => {
+				const isLocal = localBranches.includes(b);
+				const isRemote = remoteBranches.includes(b);
+				const tag = isLocal && isRemote ? 'Local + GitHub' : isLocal ? 'Local' : 'GitHub only';
+				const label = b === current ? `${b} (current)` : `${b} [${tag}]`;
+
 				checkoutSel.appendChild(new Option(label, b));
 				const qOpt = new Option(label, b);
 				if (b === current) qOpt.selected = true;
 				quickSwitchSel.appendChild(qOpt);
 
 				if (b !== current) {
-					mergeSel.appendChild(new Option(b, b));
-					deleteSel.appendChild(new Option(b, b));
-					quickDeleteSel.appendChild(new Option(b, b));
+					mergeSel.appendChild(new Option(label, b));
+					deleteSel.appendChild(new Option(label, b));
+					quickDeleteSel.appendChild(new Option(label, b));
 				}
 			});
 
 			if (mergeSel.options.length === 0) {
-				mergeSel.appendChild(new Option('(No other local branches)', ''));
+				mergeSel.appendChild(new Option('(No other branches)', ''));
 			}
 			if (deleteSel.options.length === 0) {
-				deleteSel.appendChild(new Option('(No other local branches to delete)', ''));
+				deleteSel.appendChild(new Option('(No other deletable branches)', ''));
 				quickDeleteSel.appendChild(new Option('(No deletable branch)', ''));
 			}
 		}
@@ -1614,8 +1623,15 @@
 		/* Fast-Access Branch Bar Handlers */
 		async function quickSwitchBranch() {
 			const name = document.getElementById('quickSwitchBranchSelect').value;
-			if (!name || (currentState && name === currentState.currentBranch)) return;
-			await runAction('checkout', '', name);
+			if (!name) return;
+			if (currentState && name === currentState.currentBranch) {
+				showBanner(`Already on branch "${name}".`, true);
+				return;
+			}
+			const res = await runAction('checkout', '', name);
+			if (res && res.ok) {
+				showBanner(`Switched to branch "${name}"`, true);
+			}
 		}
 
 		async function quickCreateBranch() {

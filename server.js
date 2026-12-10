@@ -224,6 +224,16 @@ async function getRepoState() {
 			.filter((b) => b && b !== 'HEAD')
 		: [];
 
+	const localSet = new Set(localBranches);
+	const remoteSet = new Set(remoteBranches);
+	const allBranchNames = Array.from(new Set([...localBranches, ...remoteBranches]));
+	const allBranches = allBranchNames.map((name) => ({
+		name,
+		isLocal: localSet.has(name),
+		isRemote: remoteSet.has(name),
+		isCurrent: !isDetached && name === currentBranch
+	}));
+
 	const remoteUrlRes = await runGit('git remote get-url origin');
 	const hasOrigin = remoteUrlRes.ok && Boolean(remoteUrlRes.rawStdout);
 	const originUrl = hasOrigin ? remoteUrlRes.rawStdout : '';
@@ -347,6 +357,7 @@ async function getRepoState() {
 		isDetached,
 		localBranches,
 		remoteBranches,
+		allBranches,
 		hasOrigin,
 		originUrl,
 		hasUpstream,
@@ -708,9 +719,17 @@ const server = http.createServer(async (req, res) => {
 			}
 		} else if (action === 'checkout') {
 			const safeTarget = sanitizeBranchName(target);
-			result = safeTarget
-				? await runGit(`git checkout ${safeTarget}`)
-				: { ok: false, cmd: action, output: 'Invalid branch or commit target' };
+			if (!safeTarget) {
+				result = { ok: false, cmd: action, output: 'Invalid branch or commit target' };
+			} else {
+				const localCheck = await runGit(`git show-ref --verify --quiet refs/heads/${safeTarget}`);
+				const remoteCheck = await runGit(`git show-ref --verify --quiet refs/remotes/origin/${safeTarget}`);
+				if (!localCheck.ok && remoteCheck.ok) {
+					result = await runGit(`git checkout -b ${safeTarget} --track origin/${safeTarget}`);
+				} else {
+					result = await runGit(`git checkout ${safeTarget}`);
+				}
+			}
 		} else if (action === 'create-branch') {
 			const branchName = sanitizeBranchName(target);
 			if (!branchName) {
@@ -737,14 +756,40 @@ const server = http.createServer(async (req, res) => {
 			if (!branchName) {
 				result = { ok: false, cmd: action, output: 'Select a branch to delete' };
 			} else {
+				const localCheck = await runGit(`git show-ref --verify --quiet refs/heads/${branchName}`);
+				const existsLocally = localCheck.ok;
 				const delFlag = opts.force ? '-D' : '-d';
-				result = await runGit(`git branch ${delFlag} ${branchName}`);
-				if (result.ok && opts.deleteRemote) {
-					const remoteDel = await runGit(
-						`git push origin --delete ${branchName}`
-					);
-					result.output += `\n${remoteDel.output}`;
+				const outputs = [];
+				const cmds = [];
+				let ok = true;
+				let friendlyError = '';
+
+				if (existsLocally) {
+					const localDel = await runGit(`git branch ${delFlag} ${branchName}`);
+					cmds.push(localDel.cmd);
+					outputs.push(localDel.output);
+					if (!localDel.ok) {
+						ok = false;
+						friendlyError = localDel.friendlyError;
+					}
 				}
+
+				if (ok && (opts.deleteRemote || !existsLocally)) {
+					const remoteDel = await runGit(`git push origin --delete ${branchName}`);
+					cmds.push(remoteDel.cmd);
+					outputs.push(remoteDel.output);
+					if (!remoteDel.ok) {
+						ok = false;
+						friendlyError = remoteDel.friendlyError || friendlyError;
+					}
+				}
+
+				result = {
+					ok,
+					cmd: cmds.join(' && ') || `delete-branch ${branchName}`,
+					output: outputs.join('\n') || `Deleted branch ${branchName}`,
+					friendlyError
+				};
 			}
 		}
 
