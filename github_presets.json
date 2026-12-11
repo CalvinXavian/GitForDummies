@@ -1,0 +1,26 @@
+[
+  {
+    "id": "timedoor-teamspace",
+    "name": "Timedoor • Curriculum Teamspace",
+    "originUrl": "https://github.com/curriculummakers-timedoor/curriculum-development-teamspace.git",
+    "gitUserName": "Pius Calvin Xavian Alfa Rizky",
+    "gitUserEmail": "",
+    "globalIdentity": false
+  },
+  {
+    "id": "personal-teamspace",
+    "name": "Personal • CalvinXavian/teamspace",
+    "originUrl": "https://github.com/CalvinXavian/teamspace.git",
+    "gitUserName": "CalvinXavian",
+    "gitUserEmail": "",
+    "globalIdentity": true
+  },
+  {
+    "id": "gh-1796968387740",
+    "name": "Personal • CalvinXavian/GitForDummies",
+    "originUrl": "https://github.com/CalvinXavian/GitForDummies",
+    "gitUserName": "Calvin Xavian",
+    "gitUserEmail": "calvinxavianar@gmail.com",
+    "globalIdentity": true
+  }
+]

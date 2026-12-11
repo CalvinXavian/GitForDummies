@@ -113,6 +113,7 @@ function renderAll(state) {
 	});
 
 	document.getElementById('repoPathInput').value = state.activeRepoPath || '';
+	renderGitHubPresetDropdowns(state);
 	const syncPill = document.getElementById('syncPill');
 
 	if (!state.ok) {
@@ -149,7 +150,9 @@ function renderAll(state) {
 	syncPill.className = 'pill pill-sync';
 	if (state.hasOrigin) {
 		if (!state.hasUpstream) {
-			syncLabel = 'Connected • Ready for first push';
+			syncLabel = state.remoteIsEmpty
+				? 'Connected • Empty GitHub repo'
+				: 'Connected • Ready for first push';
 		} else if (state.aheadCount === 0 && state.behindCount === 0) {
 			syncLabel = '✓ Synced with GitHub';
 			syncPill.className = 'pill pill-sync synced';
@@ -277,10 +280,16 @@ function renderAll(state) {
 	remoteList.innerHTML = '';
 
 	if (remoteCommits.length === 0) {
+		const emptyTitle = state.hasOrigin
+			? (state.remoteIsEmpty ? 'Remote repository is empty' : 'No remote branch commits fetched yet')
+			: 'No GitHub link synced';
+		const emptyDesc = state.hasOrigin
+			? 'Click "Push All" in Step 2 to upload your branch, or click "Fetch" if you just created a remote branch.'
+			: 'Connect your repository URL above and click Push All (or Fetch) to view remote history.';
 		remoteList.innerHTML = `
 			<div class="empty-state">
-				<strong>No GitHub commits synced</strong>
-				Connect your repository URL above and click Push All (or Fetch) to view remote history.
+				<strong>${escapeHtml(emptyTitle)}</strong>
+				${escapeHtml(emptyDesc)}
 			</div>`;
 	} else {
 		remoteCommits.forEach((c) => {
@@ -462,30 +471,383 @@ async function runAction(action, message = '', target = '', options = {}) {
 	return data;
 }
 
+/* GitHub & Author Setup Presets */
+function renderGitHubPresetDropdowns(state) {
+	const list = (state && state.githubPresets) || [];
+	const modalSel = document.getElementById('githubPresetSelect');
+	const quickSel = document.getElementById('quickOriginPresetSelect');
+
+	if (modalSel) {
+		const prevVal = modalSel.value;
+		modalSel.innerHTML = '';
+		if (list.length === 0) {
+			modalSel.appendChild(new Option('(Belum ada preset GitHub)', ''));
+		} else {
+			list.forEach((p) => {
+				const sub = p.originUrl ? ` — ${p.originUrl}` : '';
+				const opt = new Option(`${p.name}${sub}`, p.id);
+				if (
+					p.id === prevVal ||
+					(!prevVal && state.originUrl && p.originUrl && state.originUrl.toLowerCase() === p.originUrl.toLowerCase())
+				) {
+					opt.selected = true;
+				}
+				modalSel.appendChild(opt);
+			});
+		}
+	}
+
+	if (quickSel) {
+		quickSel.innerHTML = '';
+		quickSel.appendChild(new Option('★ Repo Presets...', ''));
+		list.forEach((p) => {
+			if (p.originUrl) {
+				const opt = new Option(p.name, p.id);
+				if (state.originUrl && state.originUrl.toLowerCase() === p.originUrl.toLowerCase()) {
+					opt.selected = true;
+				}
+				quickSel.appendChild(opt);
+			}
+		});
+	}
+}
+
+function getSelectedGitHubPreset(presetId) {
+	const list = (currentState && currentState.githubPresets) || [];
+	return list.find((p) => p.id === presetId) || null;
+}
+
+function onGitHubPresetSelect() {
+	const id = document.getElementById('githubPresetSelect').value;
+	const preset = getSelectedGitHubPreset(id);
+	if (!preset) return;
+	document.getElementById('githubPresetLabelInput').value = preset.name || '';
+}
+
+function onQuickOriginPresetPick() {
+	const id = document.getElementById('quickOriginPresetSelect').value;
+	const preset = getSelectedGitHubPreset(id);
+	if (!preset || !preset.originUrl) return;
+	document.getElementById('quickOriginInput').value = preset.originUrl;
+}
+
+function showSetupNotice(msg, type = 'info') {
+	const box = document.getElementById('setupModalNotice');
+	if (!box) return;
+	if (type === 'success') {
+		box.style.background = 'rgba(22, 101, 52, 0.35)';
+		box.style.borderColor = '#22c55e';
+		box.style.color = '#bbf7d0';
+	} else if (type === 'error') {
+		box.style.background = 'rgba(153, 27, 27, 0.35)';
+		box.style.borderColor = '#ef4444';
+		box.style.color = '#fecaca';
+	} else {
+		box.style.background = 'rgba(30, 58, 138, 0.35)';
+		box.style.borderColor = '#3b82f6';
+		box.style.color = '#bfdbfe';
+	}
+	box.textContent = msg;
+	box.style.display = 'block';
+}
+
+async function applyGitHubPreset(executeNow = false) {
+	const id = document.getElementById('githubPresetSelect').value;
+	const preset = getSelectedGitHubPreset(id);
+	if (!preset) {
+		showSetupNotice('Pilih preset GitHub terlebih dahulu dari dropdown.', 'error');
+		showBanner('Pilih preset GitHub terlebih dahulu.');
+		return;
+	}
+
+	if (preset.originUrl) {
+		document.getElementById('setupOriginInput').value = preset.originUrl;
+		document.getElementById('quickOriginInput').value = preset.originUrl;
+	}
+	if (preset.gitUserName) {
+		document.getElementById('gitUserNameInput').value = preset.gitUserName;
+	}
+	if (preset.gitUserEmail) {
+		document.getElementById('gitUserEmailInput').value = preset.gitUserEmail;
+	}
+	document.getElementById('globalIdentityCheck').checked = preset.globalIdentity !== false;
+	document.getElementById('githubPresetLabelInput').value = preset.name || '';
+
+	if (!executeNow) {
+		const msg = `Preset "${preset.name}" dimuat ke form Step B & Step C. Klik "Save GitHub Link" / "Save Name & Email" atau klik "⚡ Apply Now".`;
+		showSetupNotice(msg, 'info');
+		showBanner(msg, true);
+		return;
+	}
+
+	let okAll = true;
+	let lastErr = '';
+	if (preset.originUrl) {
+		const resOrigin = await runAction('set-origin', '', preset.originUrl);
+		if (!resOrigin || !resOrigin.ok) {
+			okAll = false;
+			lastErr = (resOrigin && (resOrigin.friendlyError || resOrigin.output)) || 'Gagal memasang origin URL.';
+		}
+	}
+	if (preset.gitUserName && preset.gitUserEmail) {
+		const resId = await runAction('set-identity', '', '', {
+			name: preset.gitUserName,
+			email: preset.gitUserEmail,
+			global: preset.globalIdentity !== false
+		});
+		if (!resId || !resId.ok) {
+			okAll = false;
+			lastErr = (resId && (resId.friendlyError || resId.output)) || 'Gagal menyimpan author identity.';
+		}
+	}
+
+	if (okAll) {
+		originEditorManualOpen = false;
+		const okMsg = `✓ Preset "${preset.name}" berhasil diterapkan!`;
+		showSetupNotice(okMsg, 'success');
+		showBanner(okMsg, true);
+	} else {
+		showSetupNotice(`✕ Sebagian/semua pengaturan gagal diterapkan: ${lastErr}`, 'error');
+	}
+}
+
+async function saveCurrentAsGitHubPreset() {
+	const btn = document.getElementById('saveGitHubPresetBtn');
+	const labelInput = document.getElementById('githubPresetLabelInput');
+	const name = labelInput.value.trim();
+	const originUrl = document.getElementById('setupOriginInput').value.trim();
+	const gitUserName = document.getElementById('gitUserNameInput').value.trim();
+	const gitUserEmail = document.getElementById('gitUserEmailInput').value.trim();
+	const globalIdentity = document.getElementById('globalIdentityCheck').checked;
+
+	if (!name) {
+		labelInput.focus();
+		const err = '✕ Gagal menyimpan: isi nama preset terlebih dahulu (contoh: Timedoor Teamspace).';
+		showSetupNotice(err, 'error');
+		showBanner(err);
+		return;
+	}
+
+	if (!originUrl && !gitUserName && !gitUserEmail) {
+		const err = '✕ Gagal menyimpan: isi minimal GitHub Repository URL (Step B) atau Author Name/Email (Step C).';
+		showSetupNotice(err, 'error');
+		showBanner(err);
+		return;
+	}
+
+	if (btn) btn.disabled = true;
+	try {
+		const res = await fetch('api/github-presets/save', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ name, originUrl, gitUserName, gitUserEmail, globalIdentity })
+		});
+		const data = await res.json();
+		logCommand('save-github-preset', data.output || '');
+
+		if (!res.ok || !data.ok) {
+			const failMsg = `✕ Gagal menyimpan preset: ${data.output || 'Terjadi kesalahan server.'}`;
+			showSetupNotice(failMsg, 'error');
+			showBanner(failMsg);
+			return;
+		}
+
+		if (data.state) {
+			currentState = data.state;
+			renderAll(data.state);
+		}
+		if (data.preset && data.preset.id) {
+			document.getElementById('githubPresetSelect').value = data.preset.id;
+		}
+		const successMsg = `✓ ${data.output || `Preset "${name}" berhasil disimpan!`}`;
+		showSetupNotice(successMsg, 'success');
+		showBanner(successMsg, true);
+	} catch (err) {
+		const netErr = `✕ Gagal menyimpan preset (koneksi ke server lokal gagal): ${err.message}`;
+		showSetupNotice(netErr, 'error');
+		showBanner(netErr);
+	} finally {
+		if (btn) btn.disabled = false;
+	}
+}
+
+async function deleteGitHubPreset() {
+	const id = document.getElementById('githubPresetSelect').value;
+	const preset = getSelectedGitHubPreset(id);
+	if (!preset) {
+		showSetupNotice('Tidak ada preset yang dipilih untuk dihapus.', 'error');
+		return;
+	}
+	if (!confirm(`Hapus preset "${preset.name}"?`)) return;
+
+	try {
+		const res = await fetch('api/github-presets/delete', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ id })
+		});
+		const data = await res.json();
+		if (data.ok) {
+			document.getElementById('githubPresetLabelInput').value = '';
+			currentState = data.state;
+			renderAll(data.state);
+			const msg = `✓ Preset "${preset.name}" berhasil dihapus.`;
+			showSetupNotice(msg, 'success');
+			showBanner(msg, true);
+		} else {
+			showSetupNotice(`✕ Gagal menghapus preset: ${data.output || 'Error'}`, 'error');
+		}
+	} catch (err) {
+		showSetupNotice(`✕ Gagal menghapus preset: ${err.message}`, 'error');
+	}
+}
+
 /* Repo & GitHub Setup Actions */
 function openSetupModal() {
 	document.getElementById('setupModal').classList.add('open');
+	const noticeBox = document.getElementById('setupModalNotice');
+	const guideBox = document.getElementById('githubAuthGuideBox');
+	const badge = document.getElementById('githubAuthStatusBadge');
+	const multiBtn = document.getElementById('multiAccountBtn');
+	if (noticeBox) noticeBox.style.display = 'none';
+	if (guideBox) guideBox.style.display = 'none';
+	if (badge && currentState) {
+		const helper = currentState.credentialHelper || 'none';
+		const multiTxt = currentState.useHttpPath ? ' • Multi-Account ON' : '';
+		badge.className = currentState.useHttpPath ? 'pill pill-sync synced' : 'pill pill-sync';
+		badge.textContent = `Helper: ${helper}${multiTxt}`;
+	}
+	if (multiBtn && currentState) {
+		multiBtn.textContent = currentState.useHttpPath
+			? '✓ Multi-Account Active (Permanent)'
+			: 'Enable Multi-Account (Permanent)';
+	}
+}
+
+async function enableMultiAccountPermanent() {
+	const badge = document.getElementById('githubAuthStatusBadge');
+	const guideBox = document.getElementById('githubAuthGuideBox');
+	const multiBtn = document.getElementById('multiAccountBtn');
+	const res = await runAction('enable-multi-account');
+	if (res && res.ok) {
+		badge.className = 'pill pill-sync synced';
+		badge.textContent = '✓ Multi-Account ON (Permanent)';
+		if (multiBtn) multiBtn.textContent = '✓ Multi-Account Active (Permanent)';
+		guideBox.innerHTML =
+			'<b>✓ Berhasil diaktifkan secara permanen:</b> <code>git config --global credential.useHttpPath true</code>.<br/>Sekarang Windows Credential Manager menyimpan sesi login GitHub secara terpisah berdasarkan masing-masing URL repository (Personal vs Organisasi) tanpa saling menimpa.';
+		guideBox.style.display = 'block';
+		showSetupNotice('✓ Multi-Account GitHub (useHttpPath) berhasil diaktifkan secara permanen di PC ini!', 'success');
+	} else {
+		const err = (res && (res.friendlyError || res.output)) || 'Gagal mengaktifkan multi-account.';
+		showSetupNotice(`✕ ${err}`, 'error');
+	}
+}
+
+async function openGitLoginWindow() {
+	const badge = document.getElementById('githubAuthStatusBadge');
+	const guideBox = document.getElementById('githubAuthGuideBox');
+	const modalUrl = document.getElementById('setupOriginInput').value.trim();
+	badge.className = 'pill pill-sync';
+	badge.textContent = 'Opening Git Login...';
+
+	const res = await runAction('open-git-login', '', modalUrl);
+	if (res && res.ok) {
+		badge.className = 'pill pill-sync synced';
+		badge.textContent = '✓ Git Authenticated';
+		guideBox.innerHTML =
+			'<b>✓ Sudah Login & Terhubung:</b> Akun Git di PC ini sudah memiliki akses ke repository tersebut tanpa perlu login ulang.';
+		showSetupNotice('✓ Akun Git sudah terautentikasi dan berhasil terhubung ke repository!', 'success');
+	} else {
+		badge.className = 'pill pill-sync behind';
+		badge.textContent = 'Waiting for Login...';
+		guideBox.innerHTML =
+			'<b>Jendela Git Login dibuka:</b> Jika muncul popup browser GitHub / jendela terminal Git, silakan login dengan akun GitHub yang memiliki izin ke repo tersebut. Setelah selesai, klik <b>Test GitHub Connection</b>.';
+		showSetupNotice('Jendela login Git dibuka. Selesaikan login lalu klik "Test GitHub Connection".', 'info');
+	}
+	guideBox.style.display = 'block';
 }
 function closeSetupModal() {
 	document.getElementById('setupModal').classList.remove('open');
 }
 
+async function testGitHubAccess() {
+	const badge = document.getElementById('githubAuthStatusBadge');
+	const guideBox = document.getElementById('githubAuthGuideBox');
+	const modalUrl = document.getElementById('setupOriginInput').value.trim();
+
+	badge.className = 'pill pill-sync';
+	badge.textContent = 'Checking access...';
+
+	const res = await runAction('test-github-access', '', modalUrl);
+	const details = (res && res.authDetails) || {};
+
+	if (res && res.ok) {
+		badge.className = 'pill pill-sync synced';
+		badge.textContent = details.isEmpty ? '✓ Connected (Empty Repo)' : '✓ GitHub Access OK';
+	} else {
+		badge.className = 'pill pill-sync behind';
+		badge.textContent = '✕ Access / Repo Issue';
+	}
+
+	const steps = [];
+	if (!res || !res.ok) {
+		steps.push(`<b>1. Pastikan repository sudah dibuat di GitHub:</b> Buka GitHub di browser dan pastikan URL <code>${escapeHtml(details.targetUrl || modalUrl || '(belum diisi)')}</code> benar-benar ada.`);
+		if (details.isSsh) {
+			steps.push('<b>2. Cek SSH Key di PC:</b> Jalankan <code>ssh -T git@github.com</code> di terminal dan pastikan <code>~/.ssh/id_ed25519.pub</code> sudah terdaftar di GitHub Settings → SSH and GPG keys.');
+		} else {
+			steps.push('<b>2. Refresh Login HTTPS di Windows Credential Manager:</b> Klik tombol <b>Refresh / Reset GitHub Login</b> di atas untuk menghapus kredensial GitHub lama, lalu login dengan akun yang punya izin ke repository ini.');
+		}
+		steps.push('<b>3. Cek Izin Organisasi / Collaborator:</b> Jika repo milik organisasi (seperti <code>curriculummakers-timedoor</code>) atau Private, akun GitHub-mu harus sudah diundang sebagai member/collaborator.');
+	} else {
+		steps.push(`<b>Status:</b> ${escapeHtml(res.guidance || 'PC berhasil terhubung ke GitHub.')}`);
+		steps.push(`<b>Credential Helper Aktif:</b> <code>${escapeHtml(details.credentialHelper || 'default')}</code>`);
+	}
+
+	guideBox.innerHTML = steps.join('<br/>');
+	guideBox.style.display = 'block';
+}
+
+async function openGitHubLoginHelper() {
+	const badge = document.getElementById('githubAuthStatusBadge');
+	const guideBox = document.getElementById('githubAuthGuideBox');
+	badge.className = 'pill pill-sync';
+	badge.textContent = 'Resetting credentials...';
+
+	const res = await runAction('reset-github-credentials');
+	if (res && res.ok) {
+		badge.className = 'pill pill-sync synced';
+		badge.textContent = '✓ Login Refreshed & Verified';
+		guideBox.innerHTML =
+			'<b>Berhasil:</b> Sesi login GitHub di Windows Credential Manager telah diperbarui dan akses ke repository terverifikasi.';
+	} else {
+		badge.className = 'pill pill-sync behind';
+		badge.textContent = 'Action Needed on GitHub';
+		guideBox.innerHTML =
+			'<b>Kredensial lama sudah dihapus.</b> Jika jendela login browser GitHub muncul, login dengan akun yang memiliki akses ke repo tersebut. Jika masih gagal, pastikan repository sudah dibuat di GitHub dan akunmu sudah ditambahkan sebagai collaborator/member.';
+	}
+	guideBox.style.display = 'block';
+}
+
 async function saveOriginFromCard() {
 	const url = document.getElementById('quickOriginInput').value.trim();
-	const res = await runAction('set-origin', '', url, { fetchAfter: true });
+	const res = await runAction('set-origin', '', url);
 	if (res && res.ok) {
 		originEditorManualOpen = false;
-		showBanner(`Connected GitHub link: ${url}`, true);
+		if (!res.friendlyError) {
+			showBanner(`Connected & synced GitHub link: ${url}`, true);
+		}
 		if (res.state) renderAll(res.state);
 	}
 }
 
 async function saveOriginFromModal() {
 	const url = document.getElementById('setupOriginInput').value.trim();
-	const res = await runAction('set-origin', '', url, { fetchAfter: true });
+	const res = await runAction('set-origin', '', url);
 	if (res && res.ok) {
 		originEditorManualOpen = false;
-		showBanner(`Connected GitHub link: ${url}`, true);
+		if (!res.friendlyError) {
+			showBanner(`Connected & synced GitHub link: ${url}`, true);
+		}
 		if (res.state) renderAll(res.state);
 	}
 }
